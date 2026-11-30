@@ -14,7 +14,8 @@ There are no priorities: the Planner keeps the three objectives separate,
 finds Pareto-optimal compromises and lets the student choose. Deadlines,
 fixed times and ``hard`` are constraints, not rankings.
 
-Times are naive local datetimes (Europe/Helsinki) for now.
+Times are naive local datetimes (Europe/Helsinki). A time sent with a time zone
+(e.g. 2026-12-04T17:00:00+02:00) is converted to Helsinki time and stored without it.
 """
 
 from __future__ import annotations
@@ -23,7 +24,9 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, model_validator
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
+
+from .timezone import to_local_naive
 
 
 class SourceAgent(str, Enum):
@@ -66,6 +69,8 @@ class FixedTime(BaseModel):
 
     start: datetime
     end: datetime
+
+    _local = field_validator("start", "end")(to_local_naive)
 
     @model_validator(mode="after")
     def _check_order(self) -> "FixedTime":

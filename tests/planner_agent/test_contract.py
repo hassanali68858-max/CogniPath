@@ -82,3 +82,13 @@ def test_priority_is_no_longer_part_of_the_contract():
     assert "priority" not in p.model_dump()
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
     assert "priority" not in schema["properties"]
+
+
+def test_times_with_a_time_zone_become_helsinki_local():
+    """Agents may send ISO times with an offset; the Planner works in naive Helsinki time."""
+    from datetime import datetime
+
+    p = ActivityProposal(**BASE, fixed_time={"start": "2026-12-04T15:00:00Z", "end": "2026-12-04T19:00:00+02:00"})
+    assert p.fixed_time.start == datetime(2026, 12, 4, 17, 0)  # 15:00 UTC = 17:00 in Helsinki (winter)
+    assert p.fixed_time.end == datetime(2026, 12, 4, 19, 0)
+    assert p.fixed_time.start.tzinfo is None and p.fixed_time.end.tzinfo is None
