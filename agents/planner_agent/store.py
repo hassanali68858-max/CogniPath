@@ -28,7 +28,21 @@ from datetime import datetime
 from enum import Enum
 from typing import Iterable, Optional
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, MetaData, String, create_engine, delete, func, select, text
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    create_engine,
+    delete,
+    func,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -57,13 +71,22 @@ class Base(DeclarativeBase):
 
 
 class UserRow(Base):
-    """shared.users: common to all agents. The Planner only needs user_id to exist."""
+    """shared.users: common to all agents. The Planner only needs user_id to exist.
+
+    Same columns as the Career Agent's db/schema.sql, so whichever agent creates the
+    table first, the others can still write to it.
+    """
 
     __tablename__ = "users"
     __table_args__ = {"schema": SHARED_SCHEMA}
 
     user_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    email: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+SHARED_USER_COLUMNS = {"name": "TEXT", "email": "TEXT"}
 
 
 def _now() -> datetime:
@@ -151,6 +174,19 @@ class PlannerStore:
         self.engine = engine
         self._session = sessionmaker(self.engine, expire_on_commit=False)
         Base.metadata.create_all(self.engine)
+        self._add_missing_user_columns()
+
+    def _add_missing_user_columns(self) -> None:
+        """A shared.users made by an older Planner has no name/email: add them (other agents write them)."""
+        with self.engine.begin() as conn:
+            have = {
+                c["name"]
+                for c in inspect(conn).get_columns("users", schema=None if not self.is_postgres else SHARED_SCHEMA)
+            }
+            for col, sql_type in SHARED_USER_COLUMNS.items():
+                if col not in have:
+                    table = f"{SHARED_SCHEMA}.users" if self.is_postgres else "users"
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {sql_type}"))
 
     @classmethod
     def from_env(cls) -> "PlannerStore":

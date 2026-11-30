@@ -81,3 +81,35 @@ def test_starts_on_a_database_from_the_previous_version(tmp_path):
     store = PlannerStore(f"sqlite:///{db}")
     assert store.users() == []
     store.engine.dispose()
+
+
+def test_shared_users_accepts_other_agents_columns(store):
+    """Other agents (Career) write name and email into shared.users; the Planner's table must allow it."""
+    from sqlalchemy import text
+
+    table = "shared.users" if store.is_postgres else "users"
+    with store.engine.begin() as conn:
+        conn.execute(
+            text(f"INSERT INTO {table} (user_id, name, email) VALUES ('u-career', 'Mira', 'mira@example.org')")
+        )
+    assert "u-career" in store.users()
+
+
+def test_old_shared_users_table_gets_name_and_email(tmp_path):
+    """A shared.users created by an older Planner (user_id + created_at only) is upgraded on start."""
+    import sqlite3
+
+    from agents.planner_agent.store import PlannerStore
+
+    db = tmp_path / "old_users.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE users (user_id VARCHAR(100) PRIMARY KEY, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)")
+    con.commit()
+    con.close()
+    store = PlannerStore(f"sqlite:///{db}")
+    with store.engine.begin() as conn:
+        from sqlalchemy import text
+
+        conn.execute(text("INSERT INTO users (user_id, name, email) VALUES ('u1', 'A', 'a@example.org')"))
+    assert store.users() == ["u1"]
+    store.engine.dispose()
