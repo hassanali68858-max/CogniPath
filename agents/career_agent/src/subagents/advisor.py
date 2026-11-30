@@ -2,6 +2,8 @@ import json
 import re
 import sys
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+HELSINKI = ZoneInfo("Europe/Helsinki")
 from pathlib import Path
 
 from rdflib import Graph, Namespace
@@ -227,8 +229,8 @@ def score_events(events, companies, missing_skills, interests, goal):
             end = start + timedelta(minutes=120)
         else:
             # Event Agent: full start and end times
-            start = datetime.fromisoformat(e["start"].replace("Z", "+00:00"))
-            end = datetime.fromisoformat(e["end"].replace("Z", "+00:00")) if e.get("end") else start
+            start = datetime.fromisoformat(e["start"].replace("Z", "+00:00")).astimezone(HELSINKI).replace(tzinfo=None)
+            end = datetime.fromisoformat(e["end"].replace("Z", "+00:00")).astimezone(HELSINKI).replace(tzinfo=None) if e.get("end") else start
             if end <= start:
                 end = start + timedelta(minutes=120)  # no real end time: assume 2 hours
         title = f"Attend {e['name']}"
