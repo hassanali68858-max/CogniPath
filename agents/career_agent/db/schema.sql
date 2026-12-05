@@ -65,3 +65,28 @@ CREATE TABLE IF NOT EXISTS career.esco_cache (
 ALTER TABLE career.applications ADD COLUMN IF NOT EXISTS interview_invited BOOLEAN DEFAULT FALSE;
 ALTER TABLE career.applications ADD COLUMN IF NOT EXISTS accepted TEXT DEFAULT 'pending';
 ALTER TABLE career.applications ADD COLUMN IF NOT EXISTS interview_date DATE;
+
+-- Job preferences a CV cannot tell us (saved by POST /profile and onboarding.py)
+CREATE TABLE IF NOT EXISTS career.user_profiles (
+    user_id      TEXT PRIMARY KEY,
+    countries    TEXT[],
+    job_types    TEXT[],
+    work_mode    TEXT DEFAULT 'any',
+    target_title TEXT,
+    interests    TEXT[],
+    updated_at   TIMESTAMP DEFAULT now()
+);
+
+-- Like / dislike of a job (tracker.py); a new vote replaces the old one
+CREATE TABLE IF NOT EXISTS career.feedback (
+    user_id        TEXT REFERENCES shared.users(user_id),
+    job_posting_id INT  REFERENCES career.job_postings(job_posting_id),
+    liked          BOOLEAN NOT NULL,
+    reason         TEXT,
+    created_at     TIMESTAMP DEFAULT now(),
+    PRIMARY KEY (user_id, job_posting_id)
+);
+
+-- Filled by the enricher (this helps a fresh database)
+ALTER TABLE career.job_postings ADD COLUMN IF NOT EXISTS summary TEXT;
+ALTER TABLE career.job_postings ADD COLUMN IF NOT EXISTS deadline_checked_at TIMESTAMP;
