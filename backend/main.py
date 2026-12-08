@@ -9,8 +9,8 @@ Run from the repository root:
 
 Set SERVICE_TOKEN to require ``X-Service-Token`` on every request (the frontend gateway sends it).
 """
-
 from __future__ import annotations
+from backend.dashboard import router as dashboard_router
 
 import logging
 import os
@@ -44,6 +44,7 @@ def build_app():
     app.include_router(accounts_router)
     app.include_router(demo_router)
     app.include_router(tutor_router)
+    app.include_router(dashboard_router)
     return app
 
 
