@@ -44,7 +44,7 @@ export default function OnboardingPage() {
     setBusy(true);
     try {
       await saveStudent({ ...profile!, onboarded: true }, blocks);
-      await update(); // the session re-reads "onboarded" from the backend
+      await update({}); // {} makes Auth.js run the jwt callback with trigger "update" (a bare update() only re-reads the cookie)
       window.location.assign('/cognipath');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your profile.');

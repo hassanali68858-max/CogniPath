@@ -1,3 +1,4 @@
+@import "tailwindcss";
 /* ============ tokens ============ */
 :root {
   --font: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;

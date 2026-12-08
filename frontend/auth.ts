@@ -75,13 +75,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       : []),
   ],
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       if (user) {
         token.uid = user.id;
         token.onboarded = user.onboarded ?? false;
       }
-      // after onboarding the page calls update(): read the truth from the backend, not from the browser
-      if (trigger === 'update' && token.uid) token.onboarded = await isOnboarded(token.uid);
+      // Until the student is onboarded, ask the backend on every session read. The flag can then
+      // never get stuck on "false", whatever the onboarding page does with update().
+      if (token.uid && !token.onboarded) token.onboarded = await isOnboarded(token.uid);
       return token;
     },
     session({ session, token }) {

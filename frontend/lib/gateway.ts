@@ -15,6 +15,13 @@ const OWNED_PATHS = [
   /^demo\/reset\/([^/]+)/,
 ];
 
+/**
+ * Plans and runs are named "<student id>-<time>-<code>[-<mode>]" by the Planner, so their owner can
+ * be read from the id. Without this rule any logged-in student could open, decide on or re-plan
+ * another student's plan by id.
+ */
+const PLAN_PATHS = /^planner\/(?:plans|runs)\/([^/]+)/;
+
 function idsInBody(body: unknown): string[] {
   const ids: string[] = [];
   const read = (x: unknown) => {
@@ -54,8 +61,15 @@ export function checkAccess(
     const owner = pattern.exec(path)?.[1];
     if (owner && owner !== 'catalog' && owner !== userId) return deny(403, 'That belongs to another student.');
   }
+  const planId = PLAN_PATHS.exec(path)?.[1];
+  if (planId && !planId.startsWith(`${userId}-`)) return deny(403, 'That belongs to another student.');
+
   const queryUser = query.get('user_id');
   if (queryUser && queryUser !== userId) return deny(403, 'That belongs to another student.');
+  // "GET /proposals" without ?user_id= would list every student's proposals
+  if (path === 'proposals' && !queryUser && (body === undefined || body === null)) {
+    return deny(403, 'Say which student: add user_id to the request.');
+  }
   if (idsInBody(body).some((id) => id !== userId)) return deny(403, 'That belongs to another student.');
 
   return { ok: true };

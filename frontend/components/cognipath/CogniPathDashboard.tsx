@@ -2,7 +2,19 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Route } from 'lucide-react';
+import {
+  AlertCircle,
+  Briefcase,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  Heart,
+  Languages,
+  Loader2,
+  MapPin,
+  Route,
+} from 'lucide-react';
 import { MOCK_MATCHES } from '@/lib/cognipath/mock-data';
 import { nowISO } from '@/lib/cognipath/theme';
 import { usePlanner } from '@/lib/cognipath/use-planner';
@@ -13,11 +25,234 @@ import PlanVersionSwitcher from './PlanVersionSwitcher';
 import DecisionReviewPanel from './DecisionReviewPanel';
 import TutorProgressCard from './TutorProgressCard';
 import CareerSkillGapCard from './CareerSkillGapCard';
+import { api } from '@/lib/api';
+import type { StudentProfile } from '@/lib/types';
+import { useUser } from '@/components/UserProvider';
 
 const card = 'rounded-2xl bg-white p-6 ring-1 ring-slate-900/5';
 
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+function ProfileOverview({
+  profile,
+  loading,
+  error,
+}: {
+  profile: StudentProfile | null;
+  loading: boolean;
+  error: string;
+}) {
+  if (loading) {
+    return (
+      <section className={card}>
+        <p className="text-sm text-slate-500">Loading your student profile...</p>
+      </section>
+    );
+  }
+
+  if (error || !profile) {
+    return (
+      <section className={card}>
+        <h2 className="font-semibold">Your student profile</h2>
+        <p className="mt-2 text-sm text-red-600">
+          {error || 'Your profile could not be loaded.'}
+        </p>
+      </section>
+    );
+  }
+
+  const availability = profile.availability;
+
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="font-display text-xl font-semibold">
+          Welcome, {profile.display_name || 'Student'}!
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Your shared student profile connects your study, career and social goals.
+        </p>
+      </div>
+
+      {!profile.onboarded && (
+        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          Your profile setup is not complete yet.
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className={card}>
+          <div className="flex items-center gap-2 text-slate-500">
+            <GraduationCap size={19} />
+            <h3 className="font-semibold text-slate-900">My Studies</h3>
+          </div>
+          <p className="mt-3 font-medium">
+            {profile.studies.programme || 'Programme not set'}
+          </p>
+          <p className="mt-1 text-sm text-slate-500">
+            {profile.studies.university || 'University not set'}
+          </p>
+          <p className="mt-2 text-sm text-slate-600">
+            Degree: {profile.studies.degree_level || 'Not specified'}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Graduation: {profile.studies.expected_graduation || 'Not set'}
+          </p>
+          <div className="mt-3 border-t pt-3">
+            <p className="text-xs font-semibold text-slate-500">CURRENT COURSES</p>
+            <p className="mt-1 text-sm">
+              {profile.studies.current_courses.join(', ') || 'No courses added'}
+            </p>
+          </div>
+        </div>
+
+        <div className={card}>
+          <div className="flex items-center gap-2 text-slate-500">
+            <Briefcase size={19} />
+            <h3 className="font-semibold text-slate-900">Career Goals</h3>
+          </div>
+          <p className="mt-3 text-xs font-semibold text-slate-500">TARGET ROLES</p>
+          <p className="mt-1 text-sm">
+            {profile.career.target_roles.join(', ') || 'Not specified'}
+          </p>
+          <p className="mt-3 text-xs font-semibold text-slate-500">SKILLS</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {profile.career.skills.length ? (
+              profile.career.skills.map((skill) => (
+                <span key={skill} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">
+                  {skill}
+                </span>
+              ))
+            ) : (
+              <span className="text-sm text-slate-500">No skills added</span>
+            )}
+          </div>
+          <p className="mt-3 text-sm text-slate-600">
+            Countries: {profile.career.countries.join(', ') || 'Not specified'}
+          </p>
+        </div>
+
+        <div className={card}>
+          <div className="flex items-center gap-2 text-slate-500">
+            <Heart size={19} />
+            <h3 className="font-semibold text-slate-900">My Interests</h3>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {profile.interests.length ? (
+              profile.interests.map((interest) => (
+                <span key={interest} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">
+                  {interest}
+                </span>
+              ))
+            ) : (
+              <span className="text-sm text-slate-500">No interests added</span>
+            )}
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-slate-500">
+            <Languages size={17} />
+            <span className="text-xs font-semibold">LANGUAGES</span>
+          </div>
+          <p className="mt-1 text-sm">
+            {profile.languages.join(', ') || 'Not specified'}
+          </p>
+          <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
+            <MapPin size={16} />
+            {profile.city || 'City not set'}, {profile.country}
+          </div>
+        </div>
+
+        <div className={card}>
+          <div className="flex items-center gap-2 text-slate-500">
+            <CalendarClock size={19} />
+            <h3 className="font-semibold text-slate-900">My Availability</h3>
+          </div>
+          <div className="mt-3 space-y-2 text-sm">
+            <p>
+              <span className="text-slate-500">Day:</span>{' '}
+              {availability.day_start.slice(0, 5)}–{availability.day_end.slice(0, 5)}
+            </p>
+            <p>
+              <span className="text-slate-500">Evening from:</span>{' '}
+              {availability.evening_after.slice(0, 5)}
+            </p>
+            <p>
+              <span className="text-slate-500">Daily activity limit:</span>{' '}
+              {availability.daily_cap_min} minutes
+            </p>
+            <div>
+              <p className="text-slate-500">Free weekdays:</p>
+              <p className="mt-1">
+                {availability.free_weekdays.length
+                  ? availability.free_weekdays
+                      .map((day) => WEEKDAYS[day] ?? `Day ${day}`)
+                      .join(', ')
+                  : 'Not specified'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p className="text-xs text-slate-500">
+        Event budget: {profile.max_event_price_eur == null
+          ? 'Not set'
+          : `€${profile.max_event_price_eur}`} 
+        {' · '}
+        Maximum travel: {profile.max_travel_km == null
+          ? 'Not set'
+          : `${profile.max_travel_km} km`}
+      </p>
+    </section>
+  );
+}
 export default function CogniPathDashboard() {
   const p = usePlanner();
+  const { userId } = useUser();
+
+const [studentProfile, setStudentProfile] =
+  useState<StudentProfile | null>(null);
+
+const [profileLoading, setProfileLoading] = useState(true);
+const [profileError, setProfileError] = useState('');
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadStudentProfile() {
+    if (!userId) {
+      setProfileError('No signed-in student was found.');
+      setProfileLoading(false);
+      return;
+    }
+
+    setProfileLoading(true);
+    setProfileError('');
+
+    try {
+      const result = await api.getStudentProfile(userId);
+
+      if (!cancelled) {
+        setStudentProfile(result);
+      }
+    } catch (error) {
+      if (!cancelled) {
+        setProfileError(
+          error instanceof Error ? error.message : 'Could not load your profile.',
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setProfileLoading(false);
+      }
+    }
+  }
+
+  loadStudentProfile();
+
+  return () => {
+    cancelled = true;
+  };
+}, [userId]);
   const { active } = p;
   const [week, setWeek] = useState(0);
   const [clock, setClock] = useState(''); // set after mount so server and browser HTML match
@@ -55,6 +290,11 @@ export default function CogniPathDashboard() {
       </header>
 
       <main className="mx-auto max-w-375 space-y-8 px-4 py-6 sm:px-6">
+        <ProfileOverview
+  profile={studentProfile}
+  loading={profileLoading}
+  error={profileError}
+/>
         {p.loading ? (
           <div className="space-y-5" aria-busy="true">
             <div className="h-16 w-80 animate-pulse rounded-2xl bg-slate-200/70" />
