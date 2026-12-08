@@ -10,7 +10,6 @@ Run from the repository root:
 Set SERVICE_TOKEN to require ``X-Service-Token`` on every request (the frontend gateway sends it).
 """
 from __future__ import annotations
-from backend.dashboard import router as dashboard_router
 
 import logging
 import os
@@ -18,6 +17,7 @@ import os
 from fastapi.middleware.cors import CORSMiddleware
 
 from agents.planner_agent.api import create_app
+from backend.dashboard import router as dashboard_router
 
 from .accounts import router as accounts_router
 from .demo import router as demo_router

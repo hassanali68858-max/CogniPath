@@ -2,8 +2,8 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
 import httpx
+from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
