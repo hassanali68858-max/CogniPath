@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     poster_agent_model: str | None = None
     poster_agent_key: SecretStr | None = None
     poster_agent_base_url: str = "https://api.openai.com/v1"
+    poster_agent_max_output_tokens: int = Field(12000, ge=1)
+    poster_tile_wait_seconds: float = Field(60, ge=0)
     event_operator_token: SecretStr | None = None
     event_planner_url: str = "http://127.0.0.1:8000"
     event_nightly_hour: int = Field(2, ge=0, le=23)

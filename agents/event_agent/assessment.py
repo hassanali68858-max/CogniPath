@@ -13,7 +13,7 @@ WEIGHTS = (0.55, 0.20, 0.15, 0.10)
 RECOMMEND = (80, 75, 65, 55)
 CONSIDER = (60, 60, 50, 35)
 CUT_LEVEL = 0.72
-BATCH_SIZE = 20
+BATCH_SIZE = 5  # events per AI request; small batches keep each request within per-minute token limits
 
 
 def eligible_for_catalog_analysis(event, now: datetime) -> bool:

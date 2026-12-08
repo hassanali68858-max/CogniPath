@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 from hmac import compare_digest
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import uuid4
 
 import httpx
@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, func, select
 
 from .assessment import with_inferred_language
 from .collectors.posters import MAX_UPLOAD_BYTES, collect_posters, prepare_image
+from .collectors.posters_test import collect_posters_tiled
 from .db import AGENT_DIR, Settings, events, get_preferences, poster_uploads, runs, save_preferences, sources
 from .llm import ModelUnavailable
 from .models import EventCandidate, EventCatalog, IngestionRequest, Preferences, PublishRequest, ResetRequest
@@ -197,6 +198,10 @@ def analyze_poster(
     request: Request,
     image: Annotated[UploadFile, File()],
     share_events: Annotated[bool, Form()] = False,
+    mode: Annotated[Literal["quick", "slow"], Form(
+        description="quick: one request for the whole photo. slow: split it into 3x3 tiles, one request each, "
+                    "spaced out for free-tier rate limits (about 10 minutes; progress shows in the API terminal).",
+    )] = "quick",
 ):
     engine = request.app.state.engine
     settings = Settings()
@@ -217,19 +222,33 @@ def analyze_poster(
     upload_id = uuid4().hex
     with engine.begin() as conn:
         conn.execute(poster_uploads.insert().values(id=upload_id, user_id=user_id, share_events=share_events))
+    tiles = None
+    model = settings.poster_agent_model or settings.event_vision_model
     try:
         with httpx.Client(timeout=45) as client:
-            candidates = collect_posters(
-                client, prepared, key.get_secret_value(),
-                settings.poster_agent_model or settings.event_vision_model, settings.poster_agent_base_url,
-            )
+            if mode == "slow":
+                candidates, tiles = collect_posters_tiled(
+                    client, prepared, key.get_secret_value(), model, settings.poster_agent_base_url,
+                    settings.poster_agent_max_output_tokens, settings.poster_tile_wait_seconds,
+                )
+                if not any(tile["status"] == "ok" for tile in tiles):
+                    raise HTTPException(502, f"Every tile failed. First error: {tiles[0]['error']}")
+            else:
+                candidates = collect_posters(
+                    client, prepared, key.get_secret_value(), model, settings.poster_agent_base_url,
+                    settings.poster_agent_max_output_tokens,
+                )
     except httpx.TimeoutException as error:
         raise HTTPException(504, "Poster analysis timed out. Please retry.") from error
+    except ModelUnavailable as error:
+        raise HTTPException(502, f"The vision provider could not analyze this image: {error}") from error
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
         raise HTTPException(502, "The vision provider could not analyze this image") from error
     try:
         with httpx.Client(timeout=45) as client, engine.begin() as conn:
-            matched, shared, auto_publish = match_posters(conn, user_id, candidates, share_events, client, settings)
+            matched, shared, auto_publish, extracted = match_posters(
+                conn, user_id, candidates, share_events, client, settings,
+            )
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     except ModelUnavailable as error:
@@ -238,8 +257,11 @@ def analyze_poster(
     results = read_recommendations(user_id, request)
     return {
         "upload_id": upload_id,
+        "mode": mode,
+        "tiles": tiles,
         "extracted_count": len(candidates),
         "shared_count": shared,
+        "events": extracted,
         "recommendations": [row for row in results if row["id"] in matched],
         "delivery": delivery,
     }

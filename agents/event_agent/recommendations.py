@@ -90,12 +90,14 @@ def match_posters(conn, user_id, candidates, share_events, client, settings):
     shared = set()
     seen = set()
     inputs = {}
+    report = []
     for event in candidates:
         start = event.start.astimezone(timezone.utc).isoformat() if event.start else normalized(event.time_note or "")
         identity = "\x1f".join((normalized(event.title), normalized(event.organizer or ""),
                                 normalized(event.venue or event.city or ""), start))
         digest = sha256(identity.encode()).hexdigest()
         if digest in seen:
+            report.append(not_assessed(event, "Duplicate of another event on this board"))
             continue
         seen.add(digest)
         event_id = None
@@ -103,9 +105,11 @@ def match_posters(conn, user_id, candidates, share_events, client, settings):
             _, event_id = store_candidate(conn, event.model_copy(update={"external_id": digest}))
             shared.add(event_id)
         if event.start is not None and event.start < now:
+            report.append(not_assessed(event, "The event start is in the past", shared=event_id is not None))
             continue
         key = event_id or f"poster-{digest}"
         inputs[key] = (event, event_id)
+        report.append(key)
     assessments = assess(conn, client, settings, prefs, [
         (key, event, conn.scalar(select(events.c.knowledge).where(events.c.id == event_id)) or {}
          if event_id else None)
@@ -117,7 +121,34 @@ def match_posters(conn, user_id, candidates, share_events, client, settings):
             matched.add(key)
         if event_id or key in matched:
             save_match(conn, user_id, key, event_id, result, now, current=key in matched)
-    return matched, len(shared), prefs.auto_publish
+    details = [
+        entry if isinstance(entry, dict) else assessed(inputs[entry][0], assessments[entry], entry,
+                                                       entry in matched, inputs[entry][1] is not None)
+        for entry in report
+    ]
+    return matched, len(shared), prefs.auto_publish, details
+
+
+def event_summary(event) -> dict:
+    return {
+        "title": event.title, "organizer": event.organizer, "venue": event.venue, "city": event.city,
+        "start": event.start, "end": event.end, "time_note": event.time_note,
+        "topics": event.topics, "languages": event.languages, "online": event.online, "url": event.url,
+    }
+
+
+def not_assessed(event, reason: str, shared: bool = False) -> dict:
+    return {**event_summary(event), "decision": "not_assessed", "reason": reason,
+            "recommendation_id": None, "shared": shared}
+
+
+def assessed(event, result: dict, key: str, matched: bool, shared: bool) -> dict:
+    return {
+        **event_summary(event), "decision": result["decision"], "score": result["score"],
+        "reason": result["reason"], "criteria": result["criteria"],
+        "missing_information": result["missing_information"],
+        "recommendation_id": key if matched else None, "shared": shared,
+    }
 
 
 def to_proposal(user_id, row, event, now):
