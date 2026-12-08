@@ -1,93 +1,45 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Route } from 'lucide-react';
-import type { ActivityProposal, Decision, PlanVersion, ScheduledItem } from '@/lib/cognipath/types';
-import { DROP_REASONS, MOCK_MATCHES, MOCK_PLANS, NOW, TODAY, WEEK_START } from '@/lib/cognipath/mock-data';
-import { addMinutes, fmtSlot, parseISO } from '@/lib/cognipath/theme';
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { AlertCircle, ChevronLeft, ChevronRight, Loader2, Route } from 'lucide-react';
+import { MOCK_MATCHES } from '@/lib/cognipath/mock-data';
+import { nowISO } from '@/lib/cognipath/theme';
+import { usePlanner } from '@/lib/cognipath/use-planner';
+import { addDays, dayLabel, rangeLabel } from '@/lib/format';
+import AccountMenu from './AccountMenu';
 import WeeklyCalendarGrid from './WeeklyCalendarGrid';
 import PlanVersionSwitcher from './PlanVersionSwitcher';
 import DecisionReviewPanel from './DecisionReviewPanel';
 import TutorProgressCard from './TutorProgressCard';
 import CareerSkillGapCard from './CareerSkillGapCard';
 
-/**
- * STUB: replace with `POST /api/replan` to the Planner Agent.
- * Accepted items stay fixed, rejected items leave the plan, pending flexible items may move,
- * and dropped items the student accepted are pulled back in as NEW.
- */
-function simulateReplan(plan: PlanVersion, decisions: Record<string, Decision>): PlanVersion {
-  const items: ScheduledItem[] = [];
-  const dropped: ActivityProposal[] = [];
-
-  for (const it of plan.items) {
-    const d = decisions[it.id] ?? 'pending';
-    if (d === 'rejected') { dropped.push(it.proposal); continue; }
-    if (d === 'accepted' || it.proposal.hard || it.proposal.fixed_time) { items.push({ ...it, status: d === 'accepted' ? 'accepted' : it.status, change_tag: 'UNCHANGED' }); continue; }
-    const end = parseISO(it.assigned_end).minutes + 30;
-    items.push(end <= 22 * 60
-      ? { ...it, assigned_start: addMinutes(it.assigned_start, 30), assigned_end: addMinutes(it.assigned_end, 30), status: 'pending', change_tag: 'MOVED' }
-      : { ...it, change_tag: 'UNCHANGED' });
-  }
-  for (const p of plan.dropped_items) {
-    if ((decisions[p.proposal_id] ?? 'pending') === 'accepted') {
-      const mins = p.duration_min ?? 60;
-      items.push({ id: `${plan.id}-${p.proposal_id}-new`, proposal: p, assigned_start: '2026-11-08T15:00', assigned_end: addMinutes('2026-11-08T15:00', mins), status: 'accepted', change_tag: 'NEW' });
-    } else dropped.push(p);
-  }
-  return { ...plan, items, dropped_items: dropped };
-}
+const card = 'rounded-2xl bg-white p-6 ring-1 ring-slate-900/5';
 
 export default function CogniPathDashboard() {
-  const [plans, setPlans] = useState<PlanVersion[]>(MOCK_PLANS);
-  const [activeId, setActiveId] = useState(MOCK_PLANS[0].id);
-  const [decisions, setDecisions] = useState<Record<string, Decision>>({});
-  const [busy, setBusy] = useState(false);
-  const [dropReasons, setDropReasons] = useState(DROP_REASONS);
-  const [notice, setNotice] = useState<string | null>(null);
+  const p = usePlanner();
+  const { active } = p;
+  const [week, setWeek] = useState(0);
+  const [clock, setClock] = useState(''); // set after mount so server and browser HTML match
 
-  const active = plans.find((p) => p.id === activeId)!;
+  useEffect(() => setClock(nowISO()), []);
+  useEffect(() => setWeek(0), [active?.horizon_start]);
 
-  // Decisions are applied on top of the plan so the calendar updates instantly.
-  const displayItems = useMemo<ScheduledItem[]>(
-    () => active.items.map((it) => {
-      const d = decisions[it.id];
-      if (!d) return it;
-      return { ...it, status: d, change_tag: d === 'rejected' ? 'REJECTED' : it.change_tag };
-    }),
-    [active, decisions],
-  );
+  const weeks = active ? Math.max(1, Math.ceil((Date.parse(active.horizon_end) - Date.parse(active.horizon_start)) / 86_400_000 / 7)) : 1;
+  const weekStart = active ? addDays(active.horizon_start, week * 7) : '';
 
-  function decide(id: string, d: Decision) {
-    setDecisions((prev) => {
-      const next = { ...prev };
-      if (d === 'pending') delete next[id]; else next[id] = d;
-      return next;
-    });
-  }
+  // The real clock only means something while it is inside the plan; the demo plan is a fixed fortnight.
+  const inPlan = !!active && !!clock && clock.slice(0, 10) >= active.horizon_start && clock.slice(0, 10) < active.horizon_end;
+  const reference = inPlan ? clock : active ? `${active.horizon_start}T00:00` : '';
 
-  function replan() {
-    setBusy(true);
-    setTimeout(() => {
-      const next = simulateReplan(active, decisions);
-      setDropReasons((r) => {
-        const extra: Record<string, string> = { ...r };
-        next.dropped_items.forEach((p) => { if (!extra[p.proposal_id]) extra[p.proposal_id] = 'You rejected this, so it is excluded from future plans.'; });
-        return extra;
-      });
-      setPlans((ps) => ps.map((p) => (p.id === active.id ? next : p)));
-      setDecisions({});
-      const moved = next.items.filter((i) => i.change_tag === 'MOVED').length;
-      const added = next.items.filter((i) => i.change_tag === 'NEW').length;
-      setNotice(`Plan updated: ${moved} moved, ${added} new.`);
-      setTimeout(() => setNotice(null), 4000);
-      setBusy(false);
-    }, 900);
-  }
-
-  const next = [...displayItems]
-    .filter((i) => i.assigned_start >= NOW && i.status !== 'rejected')
-    .sort((a, b) => a.assigned_start.localeCompare(b.assigned_start))[0];
+  const upNext = useMemo(() => {
+    if (!active) return null;
+    return active.items
+      .filter((i) => i.decision !== 'rejected')
+      .flatMap((i) => i.sessions.map((s) => ({ item: i, session: s })))
+      .filter((x) => x.session.start >= reference)
+      .sort((a, b) => a.session.start.localeCompare(b.session.start))[0] ?? null;
+  }, [active, reference]);
 
   return (
     <div className="cognipath-dashboard min-h-screen bg-[#F6F7F9] text-slate-900">
@@ -97,31 +49,95 @@ export default function CogniPathDashboard() {
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white"><Route className="h-4 w-4" /></span>
             <span className="font-display text-lg font-semibold tracking-tight">CogniPath</span>
           </div>
-          <PlanVersionSwitcher versions={plans} activeId={activeId} onChange={(id) => { setActiveId(id); setDecisions({}); }} />
+          {p.versions.length > 0 && active && <PlanVersionSwitcher versions={p.versions} activeId={active.id} onChange={p.select} />}
+          <AccountMenu />
         </div>
       </header>
 
       <main className="mx-auto max-w-375 space-y-8 px-4 py-6 sm:px-6">
-        <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight">Week of 2 to 8 November</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {next ? <>Next up: <span className="font-medium text-slate-900">{next.proposal.title}</span>, {fmtSlot(next.assigned_start, next.assigned_end)}</> : 'Nothing left this week.'}
-          </p>
-        </div>
+        {p.loading ? (
+          <div className="space-y-5" aria-busy="true">
+            <div className="h-16 w-80 animate-pulse rounded-2xl bg-slate-200/70" />
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <div className="h-140 animate-pulse rounded-2xl bg-slate-200/70" />
+              <div className="h-140 animate-pulse rounded-2xl bg-slate-200/70" />
+            </div>
+          </div>
+        ) : p.error ? (
+          <div role="alert" className={`${card} flex flex-col items-start gap-3`}>
+            <span className="flex items-center gap-2 font-semibold"><AlertCircle className="h-4 w-4 text-red-600" />Could not load your plan</span>
+            <p className="text-sm text-slate-600">{p.error}</p>
+            <button onClick={p.reload} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Try again</button>
+          </div>
+        ) : !active ? (
+          <div className={`${card} max-w-xl`}>
+            <h1 className="font-display text-2xl font-semibold tracking-tight">No plan yet</h1>
+            <p className="mt-2 text-sm text-slate-600">
+              {p.hasProfile
+                ? 'The agents have shared their suggestions. Make a plan and the Planner will balance study, career and social time for you.'
+                : 'The Planner needs your profile and the agents’ suggestions first. The Start page can load the demo student for you.'}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {p.hasProfile ? (
+                <button onClick={p.makePlan} disabled={p.busy === 'run'} className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60">
+                  {p.busy === 'run' && <Loader2 className="h-4 w-4 animate-spin" />}Make my plan
+                </button>
+              ) : (
+                <Link href="/" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Go to the Start page</Link>
+              )}
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h1 className="font-display text-3xl font-semibold tracking-tight">{dayLabel(weekStart)} to {dayLabel(addDays(weekStart, 6))}</h1>
+                <p className="mt-1 text-sm text-slate-600">
+                  {upNext
+                    ? <>Next up: <span className="font-medium text-slate-900">{upNext.item.title}</span>, {rangeLabel(upNext.session.start, upNext.session.end)}</>
+                    : 'Nothing else planned in this version.'}
+                </p>
+              </div>
+              {weeks > 1 && (
+                <div className="inline-flex items-center gap-1 rounded-full bg-white p-1 ring-1 ring-slate-900/5" role="group" aria-label="Choose week">
+                  <button onClick={() => setWeek((w) => Math.max(0, w - 1))} disabled={week === 0} aria-label="Previous week" className="rounded-full p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+                  <span className="px-2 text-sm font-medium tabular-nums">Week {week + 1} of {weeks}</span>
+                  <button onClick={() => setWeek((w) => Math.min(weeks - 1, w + 1))} disabled={week >= weeks - 1} aria-label="Next week" className="rounded-full p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+                </div>
+              )}
+            </div>
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-          <WeeklyCalendarGrid items={displayItems} weekStart={WEEK_START} today={TODAY} now={NOW} />
-          <DecisionReviewPanel
-            className="xl:sticky xl:top-20"
-            items={displayItems}
-            dropped={active.dropped_items}
-            dropReasons={dropReasons}
-            decisions={decisions}
-            onDecide={decide}
-            onReplan={replan}
-            isReplanning={busy}
-          />
-        </div>
+            {active.summary && (
+              <div className="rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-900/5">
+                <p className="font-medium text-slate-900">Latest re-plan: {active.summary}</p>
+                {active.notes.length > 0 && <ul className="mt-1.5 list-disc pl-5 text-slate-600">{active.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+              </div>
+            )}
+
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+              <WeeklyCalendarGrid
+                key={active.id}
+                className="animate-fade-in"
+                items={active.items}
+                commitments={p.commitments}
+                weekStart={weekStart}
+                today={inPlan ? clock.slice(0, 10) : ''}
+                now={inPlan ? clock : ''}
+              />
+              <DecisionReviewPanel
+                className="xl:sticky xl:top-20"
+                items={active.items}
+                dropped={active.dropped_items}
+                commitments={p.commitments}
+                readOnly={p.readOnly}
+                busy={p.busy !== null}
+                onDecide={p.decide}
+                onReplan={p.replan}
+                isReplanning={p.busy === 'replan'}
+              />
+            </div>
+          </>
+        )}
 
         <section aria-labelledby="goals-heading">
           <h2 id="goals-heading" className="mb-3 font-display text-xl font-semibold tracking-tight">Keep your goals on track</h2>
@@ -131,12 +147,6 @@ export default function CogniPathDashboard() {
           </div>
         </section>
       </main>
-
-      {notice && (
-        <p role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-medium text-white shadow-xl">
-          {notice}
-        </p>
-      )}
     </div>
   );
 }

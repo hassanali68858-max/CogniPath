@@ -2,12 +2,9 @@
 
 import type { GoalType, PlanVersion } from '@/lib/cognipath/types';
 import { GOAL_STYLES, cn } from '@/lib/cognipath/theme';
+import { MODE_META } from '@/lib/meta';
 
-const LABELS: Record<PlanVersion['version_type'], { label: string; blurb: string }> = {
-  balanced: { label: 'Balanced', blurb: 'Keeps study, career and social time in proportion.' },
-  study_first: { label: 'Study first', blurb: 'Protects course work and study deadlines first.' },
-  career_first: { label: 'Career first', blurb: 'Prioritises skills and internship applications.' },
-};
+const GOALS: GoalType[] = ['study', 'career', 'social'];
 
 interface Props {
   versions: PlanVersion[];
@@ -27,9 +24,10 @@ export default function PlanVersionSwitcher({ versions, activeId, onChange }: Pr
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-      <div role="tablist" aria-label="Plan versions" className="inline-flex rounded-full bg-slate-100 p-1">
+      <div role="tablist" aria-label="Plan versions" className="inline-flex flex-wrap rounded-full bg-slate-100 p-1">
         {versions.map((v, i) => {
           const selected = v.id === active.id;
+          const notChosen = v.status === 'discarded';
           return (
             <button
               key={v.id}
@@ -38,27 +36,28 @@ export default function PlanVersionSwitcher({ versions, activeId, onChange }: Pr
               aria-selected={selected}
               aria-controls="plan-panel"
               tabIndex={selected ? 0 : -1}
-              title={LABELS[v.version_type].blurb}
+              title={notChosen ? 'You chose another version, so this one is read-only' : MODE_META[v.mode]?.blurb ?? v.label}
               onClick={() => onChange(v.id)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cn(
                 'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900',
                 selected ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900',
+                notChosen && !selected && 'opacity-50',
               )}
             >
-              {LABELS[v.version_type].label}
+              {v.label}
             </button>
           );
         })}
       </div>
 
-      <div id="plan-panel" role="tabpanel" aria-labelledby={`tab-${active.id}`} className="flex items-center gap-4" aria-label="Goals kept in this plan">
-        {(['study', 'career', 'social'] as GoalType[]).map((g) => {
+      <div id="plan-panel" role="tabpanel" aria-labelledby={`tab-${active.id}`} className="flex flex-wrap items-center gap-4" aria-label="Share of each goal kept in this plan">
+        {GOALS.map((g) => {
           const pct = active.kept_percentages[g];
           return (
             <div key={g} className="flex items-center gap-2 text-sm">
               <span className="text-slate-600">{GOAL_STYLES[g].label}</span>
-              <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${GOAL_STYLES[g].label} goals kept`}>
+              <div className="h-1.5 w-12 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${GOAL_STYLES[g].label} value kept`}>
                 <div className={cn('h-full rounded-full transition-[width] duration-500', GOAL_STYLES[g].bar)} style={{ width: `${pct}%` }} />
               </div>
               <span className="w-9 tabular-nums font-semibold text-slate-900">{pct}%</span>

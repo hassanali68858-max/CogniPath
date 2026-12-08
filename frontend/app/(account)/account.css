@@ -1,0 +1,263 @@
+/*
+  Styles for login, sign-up and the form fields on onboarding/settings.
+
+  Everything is scoped under .account-page and uses acct- class names. Rules in
+  globals.css (input {...}, button {...}) are not in a CSS layer, so they beat Tailwind
+  classes; these rules have higher specificity (two classes), so they win over globals.css.
+*/
+
+.account-page {
+  min-height: 100vh;
+  background: #f6f7f9;
+  color: #0f172a;
+  font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.account-page *,
+.account-page *::before,
+.account-page *::after {
+  box-sizing: border-box;
+}
+
+/* ---------- Page layout: brand panel on the left (wide screens), form on the right ---------- */
+.account-page .acct-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 100vh;
+}
+.account-page .acct-aside {
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: 48px;
+  color: #fff;
+  background:
+    radial-gradient(60% 50% at 15% 10%, rgba(59, 130, 246, 0.35), transparent 70%),
+    radial-gradient(55% 45% at 90% 55%, rgba(249, 115, 22, 0.28), transparent 70%),
+    radial-gradient(60% 50% at 30% 100%, rgba(34, 197, 94, 0.28), transparent 70%),
+    #0f172a;
+}
+.account-page .acct-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 32px 20px;
+}
+@media (min-width: 960px) {
+  .account-page .acct-split { grid-template-columns: minmax(380px, 5fr) 6fr; }
+  .account-page .acct-aside { display: flex; }
+  .account-page .acct-mobile-brand { display: none; }
+}
+
+/* ---------- Brand panel ---------- */
+.account-page .acct-aside-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.account-page .acct-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.account-page .acct-aside-title {
+  margin: 0;
+  max-width: 420px;
+  font-family: var(--font-bricolage), var(--font-figtree), ui-sans-serif, sans-serif;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.account-page .acct-aside-text {
+  margin: 14px 0 0;
+  max-width: 420px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: #cbd5e1;
+}
+.account-page .acct-points {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.account-page .acct-points li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  color: #e2e8f0;
+}
+.account-page .acct-point-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #fff;
+}
+.account-page .acct-study { background: #3b82f6; }
+.account-page .acct-career { background: #f97316; }
+.account-page .acct-social { background: #22c55e; }
+.account-page .acct-aside-foot {
+  margin: 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+/* ---------- Card ---------- */
+.account-page .acct-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 32px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 16px 40px -16px rgba(15, 23, 42, 0.18);
+}
+@media (max-width: 480px) {
+  .account-page .acct-card { padding: 24px 20px; }
+}
+.account-page .acct-title {
+  margin: 0;
+  font-family: var(--font-bricolage), var(--font-figtree), ui-sans-serif, sans-serif;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #0f172a;
+}
+.account-page .acct-sub {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #475569;
+}
+.account-page .acct-body { margin-top: 24px; }
+.account-page .acct-footer {
+  margin: 0;
+  text-align: center;
+  font-size: 14px;
+  color: #475569;
+}
+.account-page .acct-footer a {
+  color: #0f172a;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---------- Form ---------- */
+.account-page .acct-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin: 0;
+}
+.account-page .acct-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+}
+.account-page .acct-hint {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #64748b;
+}
+.account-page .acct-input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 11px 14px;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  color: #0f172a;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  outline: none;
+  box-shadow: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.account-page .acct-input::placeholder { color: #94a3b8; }
+.account-page .acct-input:hover { border-color: #94a3b8; }
+.account-page .acct-input:focus {
+  border-color: #0f172a;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.12);
+}
+.account-page .acct-input:-webkit-autofill {
+  -webkit-text-fill-color: #0f172a;
+  box-shadow: 0 0 0 100px #fff inset;
+}
+
+.account-page .acct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 0;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  transition: background 0.15s, border-color 0.15s;
+}
+.account-page .acct-btn:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+.account-page .acct-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.account-page .acct-btn-primary { color: #fff; background: #0f172a; }
+.account-page .acct-btn-primary:hover:not(:disabled) { background: #1e293b; }
+.account-page .acct-btn-secondary { color: #0f172a; background: #fff; border-color: #cbd5e1; }
+.account-page .acct-btn-secondary:hover:not(:disabled) { background: #f1f5f9; }
+
+.account-page .acct-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+}
+.account-page .acct-divider::before,
+.account-page .acct-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #e2e8f0;
+}
+
+.account-page .acct-error {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #991b1b;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+}
