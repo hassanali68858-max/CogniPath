@@ -115,8 +115,17 @@ export function StudiesSection({ profile, onChange }: SectionProps) {
           {DEGREES.map(([k, title, text]) => (
             <button key={k} type="button" role="radio" aria-checked={s.degree_level === k} onClick={() => set({ degree_level: k })}
               className={cn('rounded-xl border px-4 py-3 text-left transition-colors', s.degree_level === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white hover:border-slate-500')}>
-              <span className="block text-sm font-semibold">{title}</span>
-              <span className={cn('block text-xs', s.degree_level === k ? 'text-slate-300' : 'text-slate-500')}>{text}</span>
+              <span className="flex flex-col gap-1">
+  <span className="text-sm font-semibold leading-5">{title}</span>
+  <span
+    className={cn(
+      'text-xs leading-5',
+      s.degree_level === k ? 'text-slate-300' : 'text-slate-500',
+    )}
+  >
+    {text}
+  </span>
+</span>
             </button>
           ))}
         </div>
@@ -199,7 +208,7 @@ export function PrivacySection({ profile, onChange }: SectionProps) {
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-400">
             <input type="checkbox" className="mt-1 h-4 w-4 accent-slate-900" checked={profile.consents[c.key]}
               onChange={(e) => onChange({ ...profile, consents: { ...profile.consents, [c.key]: e.target.checked } })} />
-            <span><span className="block text-sm font-semibold text-slate-900">{c.title}</span><span className="block text-sm text-slate-600">{c.text}</span></span>
+            <span><span className="flex flex-col text-sm font-semibold leading-6 text-slate-900">{c.title}</span><span className="flex flex-col text-sm leading-6 text-slate-600">{c.text}</span></span>
           </label>
         </li>
       ))}
