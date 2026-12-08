@@ -37,6 +37,10 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<AppStatus>(EMPTY);
 
   const refresh = useCallback(async () => {
+    if (!userId) {
+      setStatus({ ...EMPTY, loading: false });
+      return;
+    }
     const backend = await api.health().then(
       () => true,
       () => false,

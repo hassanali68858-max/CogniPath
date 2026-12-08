@@ -11,20 +11,23 @@ import {
   type UpcomingCourse,
 } from '@/lib/cognipath/tutor-api';
 import { cn } from '@/lib/cognipath/theme';
+import { useUser } from '@/components/UserProvider';
 import TutorQuizModal, { percent } from './TutorQuizModal';
 
 const VISIBLE_TOPICS = 5;
 const VISIBLE_COURSES = 4;
 
 export default function TutorProgressCard({ className }: { className?: string }) {
+  const { userId } = useUser();
   const [context, setContext] = useState<TutorContext | null>(null);
   const [report, setReport] = useState<TutorReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quizTopic, setQuizTopic] = useState<TopicStatus | null>(null);
 
   useEffect(() => {
-    tutorApi.context().then(setContext, (e: Error) => setError(e.message));
-  }, []);
+    if (!userId) return;
+    tutorApi.context(userId).then(setContext, (e: Error) => setError(e.message));
+  }, [userId]);
 
   const load = useCallback(async () => {
     if (!context) return;

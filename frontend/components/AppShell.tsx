@@ -3,20 +3,22 @@
 import { CalendarCheck, CircleCheckBig, CircleDashed, Compass, Inbox, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { signOut, useSession } from "next-auth/react";
 
 import { NextStep } from "./NextStep";
 import { useStatus } from "./StatusProvider";
 import { useUser } from "./UserProvider";
 
+// pages that bring their own layout (no sidebar)
+const NO_SHELL = ["/cognipath", "/login", "/signup", "/onboarding", "/settings"];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { status } = useStatus();
-  const { userId, setUserId } = useUser();
-  const [draft, setDraft] = useState(userId);
-  useEffect(() => setDraft(userId), [userId]);
+  const { userId } = useUser();
+  const { data: session } = useSession();
 
-    if (path === "/cognipath") {
+  if (NO_SHELL.some((p) => path === p)) {
     return <>{children}</>;
   }
   const pending = status.plan?.items.filter((i) => i.decision === "pending").length ?? 0;
@@ -44,10 +46,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       hint: status.plan ? (pending ? `${pending} to review` : "All decided") : "Not made yet",
     },
   ];
-
-    if (path === "/cognipath") {
-    return <>{children}</>;
-  }
 
   return (
     <div className="shell">
@@ -89,23 +87,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="sidebar-foot">
-          <label className="field-label" htmlFor="student">
-            Student
-          </label>
-          <form
-            className="student-switch"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (draft) setUserId(draft);
-            }}
-          >
-            <input id="student" value={draft} onChange={(e) => setDraft(e.target.value.trim())} />
-            {draft !== userId && (
-              <button className="btn small" type="submit">
-                Switch
-              </button>
-            )}
-          </form>
+          <span className="field-label">Signed in</span>
+          <div className="small" style={{ marginBottom: 8 }}>
+            <b>{session?.user?.name || session?.user?.email || userId}</b>
+          </div>
+          <div className="row" style={{ marginBottom: 10 }}>
+            <Link href="/settings" className="btn small">
+              Settings
+            </Link>
+            <button className="btn small" type="button" onClick={() => signOut({ callbackUrl: "/login" })}>
+              Sign out
+            </button>
+          </div>
           <span className={`backend-dot ${status.backend ? "up" : "down"}`}>
             {status.backend ? "Backend connected" : "Backend offline"}
           </span>
