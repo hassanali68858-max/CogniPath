@@ -44,7 +44,6 @@ def words(text):
     return {w[:-1] if w.endswith("s") else w
             for w in re.findall(r"[a-z]+", spaced.lower()) if len(w) >= 5}
 
-
 def course_for_skill(skill, courses):
     """The open Tutor course that best covers the skill, or None.
 
@@ -66,17 +65,3 @@ def course_for_skill(skill, courses):
         if score > best_score:
             best, best_score = c, score
     return best
-
-
-def course_for_skill(skill, courses):
-    """First open course whose name has every word of the skill, or None."""
-    need = stems(skill)
-    if not need:
-        return None
-    today = date.today().isoformat()
-    for c in courses:  # the Tutor sends them soonest first
-        if c.get("registration_deadline", "") < today:
-            continue  # registration is closed: the student cannot take it
-        if need <= stems(c["name"]):
-            return c
-    return None
