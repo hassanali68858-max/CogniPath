@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 from shared.contracts import ProposalBatch  # noqa: E402  (the team contract, after sys.path)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/, for esco.py
-from db import load_user_profile  # noqa: E402
+from db import load_deadlines, load_user_profile  # noqa: E402
 from esco import esco_relevance, get_occupation, map_to_esco  # noqa: E402
 from event_client import load_events  # noqa: E402
 
@@ -218,6 +218,10 @@ def score_events(events, companies, missing_skills, interests, goal):
     for e in events:
         meets = [c for c in e["companies"] if c in companies]
         learns = [t for t in e["topics"] if t.replace(" ", "") in missing_skills]
+        if not meets and not learns:
+            continue
+        
+        
         c1 = 1.0 if meets else 0.0                                         # company relevance
         c2 = len(learns) / len(missing_skills) if missing_skills else 0.0  # gap coverage
         c3 = c3_goal(e["topics"], goal)                                    # goal relevance
@@ -233,6 +237,9 @@ def score_events(events, companies, missing_skills, interests, goal):
             end = datetime.fromisoformat(e["end"].replace("Z", "+00:00")).astimezone(HELSINKI).replace(tzinfo=None) if e.get("end") else start
             if end <= start:
                 end = start + timedelta(minutes=120)  # no real end time: assume 2 hours
+               # The event is already over: the user cannot attend it, skip it
+        if start.date() < TODAY:
+            continue
         title = f"Attend {e['name']}"
         reason = ((f"Meet {', '.join(meets)}. " if meets else "")
                   + (f"Learn about {', '.join(learns)}." if learns else "")) or "Social only, no career value"
@@ -252,14 +259,26 @@ def score_events(events, companies, missing_skills, interests, goal):
 
 
 if __name__ == "__main__":
-    matches = json.loads((DATA_DIR / "matches.json").read_text(encoding="utf-8"))
-    raw = json.loads((DATA_DIR / "raw_postings.json").read_text(encoding="utf-8"))
-    events = load_events()  # Event Agent API, or data/events.json if it is not running
-     # Usage: python subagents\advisor.py <user_id>
+    # Usage: python subagents\advisor.py <user_id>
     user_id = sys.argv[1] if len(sys.argv) > 1 else input("User ID: ").strip()
     profile = load_user_profile(user_id)
     if profile is None:
         sys.exit(f"No profile for {user_id!r}. Fill in the form first: streamlit run onboarding.py")
+    # Only this user's matches (written by matcher.py), never another user's
+    matches_file = DATA_DIR / f"matches_{user_id}.json"
+    if not matches_file.exists():
+        sys.exit(f"No matches for {user_id!r} yet. Run first: python pipeline.py {user_id}")
+    matches = json.loads(matches_file.read_text(encoding="utf-8"))
+    # Real apply deadlines from the database (found by enricher.py)
+    deadlines = load_deadlines(user_id)
+    for m in matches:
+        m["deadline"] = deadlines.get(m["title"])
+    # The apply deadline has passed: the user cannot apply any more, drop the job
+    past = [m for m in matches if m["deadline"] and m["deadline"] < TODAY.isoformat()]
+    matches = [m for m in matches if m not in past]
+    print("Skipped jobs with a past deadline:", len(past))
+    raw = json.loads((DATA_DIR / "raw_postings.json").read_text(encoding="utf-8"))
+    events = load_events()  # Event Agent API, or data/events.json if it is not running
     interests = [i.lower() for i in profile.get("interests") or []]
     goal = profile.get("target_title") or ""  # no goal given: do not guess one
     companies = {p["company"] for p in raw}

@@ -259,3 +259,15 @@ if __name__ == "__main__":
     with engine.connect() as conn:
         for row in conn.execute(text("SELECT * FROM career.matches")):
             print("match:", dict(row._mapping))
+
+
+
+def load_deadlines(user_id):
+    """Apply deadlines of this user's matched jobs, as {title: "YYYY-MM-DD"}."""
+    with engine.connect() as conn:
+        rows = conn.execute(text(
+            "SELECT j.title, j.deadline FROM career.matches m "
+            "JOIN career.job_postings j ON j.job_posting_id = m.job_posting_id "
+            "WHERE m.user_id = :uid AND j.deadline IS NOT NULL"
+        ), {"uid": user_id})
+        return {r.title: r.deadline.isoformat() for r in rows}

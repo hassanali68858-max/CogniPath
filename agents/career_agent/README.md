@@ -108,7 +108,7 @@ Check the result at http://127.0.0.1:8000/docs → `GET /proposals` with `user_i
 | Step | File | Role |
 |------|------|------|
 | Intake | `src/gmail_fetch.py`, `src/job_emails.py` | Reads job alert emails into the database |
-| Intake (per user) | `src/jooble_source.py` | Searches the Jooble API with the target title (or CV skills); needs `JOOBLE_API_KEY` |
+
 | 1. Collector | `src/subagents/collector.py` | Loads postings that fit the user profile |
 | 2. Extractor | `src/subagents/extractor.py` | Builds the skill graph with the ontology and ESCO |
 | 3. Matcher | `src/subagents/matcher.py` | Scores matches and finds skill gaps (SPARQL) |
