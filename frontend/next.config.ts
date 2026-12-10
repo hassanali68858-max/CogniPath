@@ -1,18 +1,8 @@
-
 import type { NextConfig } from "next";
 
-const backend = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
-
+// /api/... is handled by app/api/[...path]/route.ts (the gateway), which adds the login check and
+// service token before calling the backend. A plain rewrite here would bypass the login.
 const nextConfig: NextConfig = {
-  async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        destination: `${backend}/:path*`,
-      },
-    ];
-  },
-
   turbopack: {
     rules: {
       "*.css": {
