@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/, for esco.p
 from db import load_deadlines, load_user_profile  # noqa: E402
 from esco import esco_relevance, get_occupation, map_to_esco  # noqa: E402
 from event_client import load_events  # noqa: E402
+from tutor_client import course_for_skill, fetch_courses  # noqa: E402
 
 TODAY = date.today()
 
@@ -171,23 +172,31 @@ Career goal: {goal or "not given"}
     except Exception:
         return rule_text  # LLM down or error: keep the rule-based text
     
-def make_activities(match, profile, goal, use_llm=False):
+def make_activities(match, profile, goal, courses, use_llm=False):
     acts = []
     for m in match["missing"]:
         title = f"Learn {m['skill']}"
         res = m.get("resource") or ""
+        reason = f"Needed for {match['title']}"
+        ref = None if res.startswith("http") else (res or None)
+        # A Tutor course that teaches this skill: name it, so the student can register
+        course = course_for_skill(m["skill"], courses)
+        if course:
+            reason += (f". Tutor course: {course['name']} ({course['code']}), "
+                       f"register by {course['registration_deadline']}")
+            ref = f"course:{course['code']}"
         acts.append({
             "proposal_id": make_id("learning", title),
             "type": "learning",
             "title": title,
             "resource_url": res if res.startswith("http") else None,
-            "opportunity_ref": None if res.startswith("http") else (res or None),
+            "opportunity_ref": ref,
             "duration_min": 180,
             "window": window(match.get("deadline")),
             "value": {"study": study_score(m["skill"], profile),
                       "career": learn_career(m["skill"], match, goal),
                       "social": 0.0},
-            "reason": f"Needed for {match['title']}",
+            "reason": reason,
         })
     title = f"Apply: {match['title']}"
     interests = [i.lower() for i in profile.get("interests") or []]
@@ -279,6 +288,7 @@ if __name__ == "__main__":
     print("Skipped jobs with a past deadline:", len(past))
     raw = json.loads((DATA_DIR / "raw_postings.json").read_text(encoding="utf-8"))
     events = load_events()  # Event Agent API, or data/events.json if it is not running
+    courses = fetch_courses(user_id)  # Tutor courses that can close a skill gap
     interests = [i.lower() for i in profile.get("interests") or []]
     goal = profile.get("target_title") or ""  # no goal given: do not guess one
     companies = {p["company"] for p in raw}
@@ -303,7 +313,7 @@ if __name__ == "__main__":
             continue
         # Only the top 3 kept jobs (good is sorted by score) use the LLM
         use_llm = llm_used < 3
-        acts += make_activities(match, profile, goal, use_llm=use_llm)
+        acts += make_activities(match, profile, goal, courses, use_llm=use_llm)
         if use_llm:
             llm_used += 1
     print(f"Skipped jobs (below {MIN_APPLY:.0%} or unrelated):", skipped)
