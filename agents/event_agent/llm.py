@@ -18,7 +18,8 @@ def structured(
             json={
                 "model": model, "store": False, "max_output_tokens": max_output_tokens,
                 "text": {"format": {
-                    "type": "json_schema", "name": schema.__name__, "strict": True, "schema": schema.model_json_schema(),
+                    "type": "json_schema", "name": schema.__name__, "strict": True,
+                    "schema": schema.model_json_schema(),
                 }},
                 "input": [{"role": "user", "content": content}],
             },

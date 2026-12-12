@@ -11,8 +11,9 @@ from sqlalchemy.dialects.postgresql import insert
 from shared.contracts import ActivityProposal, ProposalBatch
 
 from .assessment import assess, eligible_for_catalog_analysis
-from .db import events, get_preferences, recommendations as saved
-from .models import EventCandidate, Preferences
+from .db import events, get_preferences
+from .db import recommendations as saved
+from .models import EventCandidate
 from .service import CATALOG_LOCK, store_candidate
 
 HELSINKI = ZoneInfo("Europe/Helsinki")
@@ -67,7 +68,9 @@ def refresh(conn, user_id: str, client, settings) -> bool:
             continue
         candidates.append((event_id, event, knowledge or {}))
     decisions = assess(conn, client, settings, prefs, candidates)
-    matches = [(key, event.start, decisions[key]) for key, event, _ in candidates if decisions[key]["decision"] != "skip"]
+    matches = [
+        (key, event.start, decisions[key]) for key, event, _ in candidates if decisions[key]["decision"] != "skip"
+    ]
     matches.sort(key=lambda entry: (entry[2]["decision"] != "recommend", -entry[2]["score"], entry[1], entry[0]))
     shortlist = {key for key, _, _ in matches[:SHORTLIST_SIZE]}
     conn.execute(update(saved).where(

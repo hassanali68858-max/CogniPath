@@ -80,7 +80,9 @@ def collect_knowledge(conn, client, settings, candidates):
         by_key = {key: event for key, event, _ in batch}
         evidence = {key: event_evidence(event) for key, event, _ in batch}
         for key, _, cache in batch:
-            payload = ("language-v1", settings.collection_agent_model, settings.collection_agent_base_url, evidence[key])
+            payload = (
+                "language-v1", settings.collection_agent_model, settings.collection_agent_base_url, evidence[key],
+            )
             fingerprints[key] = sha256(json.dumps(payload, ensure_ascii=False).encode()).hexdigest()
             if cache and cache["fingerprint"] == fingerprints[key]:
                 results[key] = cache
@@ -170,7 +172,8 @@ def assess(conn, client, settings, prefs, candidates):
         )
         check_ids(ratings.events, details)
         for rating in ratings.events:
-            if any(not 0 <= value <= 100 for value in (rating.interest, rating.language, rating.attendance, rating.travel)):
+            scores = (rating.interest, rating.language, rating.attendance, rating.travel)
+            if any(not 0 <= value <= 100 for value in scores):
                 raise ModelUnavailable("The recommendation model returned a score outside 0–100")
             key = rating.event_id
             quotes = [quote for quote in rating.evidence if evidence_matches(quote, evidence[key])]
