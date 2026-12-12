@@ -106,6 +106,21 @@ an `image` file, and optional `share_events` set to `true` or `false`.
 Accepted images are JPEG, PNG, or WebP, up to 10 MB and 30 megapixels.
 The request waits for analysis and returns the uploader's ranked matches.
 
+Set `mode` to `quick` (default) to analyze the whole photo in one request, or
+`slow` to split it into a 3x3 grid of overlapping tiles and analyze each tile
+separately (`collectors/posters_test.py`). Slow mode suits providers with small
+output limits, such as Groq's free tier: it waits `POSTER_TILE_WAIT_SECONDS`
+(default 60) between tiles, takes about 10 minutes, and logs progress and the
+remaining time in the API terminal. Duplicate events from overlapping tiles are
+merged. The response's `tiles` list shows each tile's status.
+
+The response's `events` list has one entry per extracted event, in board order,
+with its details, `decision` (`recommend`, `consider`, `skip`, or
+`not_assessed`), `reason`, and, for assessed events, `score`, `criteria`, and
+`missing_information`. Past and duplicate events are `not_assessed`.
+`recommendation_id` is set only for events saved as the uploader's
+recommendations, which are also listed in `recommendations`.
+
 - With sharing enabled, all validated events go into the shared catalog.
   Other users can match against eligible events on their next refresh.
 - With sharing off, only the uploader's matches are saved, as private

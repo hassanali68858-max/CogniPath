@@ -58,10 +58,12 @@ def confirmed_time(value: str | None) -> datetime | None:
 
 def collect_posters(
     client: httpx.Client, image: bytes, api_key: str, model: str, base_url: str = "https://api.openai.com/v1",
+    max_output_tokens: int = 12000,
 ) -> list[EventCandidate]:
     encoded = b64encode(image).decode("ascii")
     board = structured(
-        client, key=api_key, model=model, base_url=base_url, schema=Board, content=[
+        client, key=api_key, model=model, base_url=base_url, schema=Board, max_output_tokens=max_output_tokens,
+        content=[
                 {"type": "input_text", "text": (
                     "Inspect the board and identify each separate event poster. Number posters in visual order. "
                     "Return one entry per advertised event occurrence, allowing several from one poster. "
