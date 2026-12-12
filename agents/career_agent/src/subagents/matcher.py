@@ -105,7 +105,10 @@ if __name__ == "__main__":
         })
     out = DATA_DIR / "matches.json"
     out.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    print("Saved", out.name)
+    # Per-user file: so the advisor never uses another user's matches
+    user_out = DATA_DIR / f"matches_{profile['user_id']}.json"
+    user_out.write_text(json.dumps(results, indent=2), encoding="utf-8")
+    print("Saved", out.name, "and", user_out.name)
     save_matches(profile["user_id"], results)
     print("Saved matches to the database")
     skill_gaps = {

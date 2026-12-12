@@ -1,0 +1,14 @@
+[
+  {
+    "user_id": "student001",
+    "countries": ["FI"],
+    "job_types": ["internship", "trainee"],
+    "work_mode": "any",
+    "target_title": "Machine Learning Engineer",
+    "interests": ["ai", "knowledge-graphs", "machine-learning"],
+    "skills": [
+      "Python", "Machine Learning", "SQL", "Data Analysis", "Git",
+      "Knowledge Graphs", "RDF", "SPARQL", "Deep Learning", "Natural Language Processing"
+    ]
+  }
+]
