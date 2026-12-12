@@ -9,6 +9,8 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 # Shared team backend (uvicorn backend.main:app), Planner API is inside it
 PLANNER_URL = os.getenv("PLANNER_URL", "http://127.0.0.1:8000")
+# Only needed when the backend sets SERVICE_TOKEN (empty = local demo)
+SERVICE_TOKEN = os.getenv("SERVICE_TOKEN", "")
 
 
 def send_batch(plan_json):
@@ -18,9 +20,12 @@ def send_batch(plan_json):
     we only print a warning: career_plan.json is still saved as a fallback.
     """
     url = f"{PLANNER_URL}/proposals/batch"
+    headers = {"Content-Type": "application/json"}
+    # In production the backend rejects requests without this header (401)
+    if SERVICE_TOKEN:
+        headers["X-Service-Token"] = SERVICE_TOKEN
     try:
-        r = requests.post(url, data=plan_json,
-                          headers={"Content-Type": "application/json"}, timeout=15)
+        r = requests.post(url, data=plan_json, headers=headers, timeout=15)
     except requests.RequestException as e:
         print(f"Planner API not reachable ({url}): {e}. Kept career_plan.json only.")
         return False
