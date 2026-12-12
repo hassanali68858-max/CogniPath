@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
 
 import { type AppStatus, useStatus } from "./StatusProvider";
 import { errorText, useToast } from "./Toast";
-import { useUser } from "./UserProvider";
+import { DEFAULT_USER, useUser } from "./UserProvider";
 
 type Step = {
   icon: typeof Compass;
@@ -99,13 +99,18 @@ export function nextStep(s: AppStatus): Step {
 
 export function NextStep() {
   const { status, refresh } = useStatus();
-  const { setUserId } = useUser();
+  const { userId } = useUser();
   const toast = useToast();
   const path = usePathname();
   const [busy, setBusy] = useState(false);
 
   if (status.loading) return null;
-  const step = nextStep(status);
+  const base = nextStep(status);
+  // the demo seed fills student001 only; real students start from their own profile
+  const step: Step =
+    base.action === "seed" && userId !== DEFAULT_USER
+      ? { ...base, icon: SlidersHorizontal, title: "Tell the planner about your week", body: "Add your lectures and work shifts. The agents will send suggestions that fit your profile.", action: undefined, href: "/profile", cta: "Set up About you" }
+      : base;
   const here = step.href === path;
   const Icon = step.icon;
 
@@ -114,7 +119,6 @@ export function NextStep() {
     try {
       if (step.action === "seed") {
         const r = await api.seed();
-        setUserId("student001");
         toast("success", "Demo student loaded", `Profile and ${r.proposals} suggestions for student001.`);
       }
       await refresh();

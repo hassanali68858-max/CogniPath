@@ -7,14 +7,14 @@ import { useState } from "react";
 import { AgentAvatar } from "@/components/AgentBadge";
 import { useStatus } from "@/components/StatusProvider";
 import { errorText, useToast } from "@/components/Toast";
-import { useUser } from "@/components/UserProvider";
+import { DEFAULT_USER, useUser } from "@/components/UserProvider";
 import { api } from "@/lib/api";
 import { AGENTS, GOAL_META } from "@/lib/meta";
 import { GOALS } from "@/lib/types";
 
 export default function StartPage() {
   const { status, refresh } = useStatus();
-  const { userId, setUserId } = useUser();
+  const { userId } = useUser();
   const toast = useToast();
   const [busy, setBusy] = useState<"seed" | "reset" | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -25,7 +25,6 @@ export default function StartPage() {
     setBusy("seed");
     try {
       const r = await api.seed();
-      setUserId("student001");
       toast("success", "Demo student loaded", `student001 now has a profile and ${r.proposals} suggestions.`);
       await refresh();
     } catch (e) {
@@ -178,12 +177,13 @@ export default function StartPage() {
           </p>
         </section>
 
+        {userId === DEFAULT_USER && (
         <section className="card">
           <div className="card-head">
             <div className="grow">
               <h2>Demo data</h2>
               <p>
-                Working as <b>{userId}</b>. Change the student in the sidebar.
+                Working as <b>{userId}</b>.
               </p>
             </div>
           </div>
@@ -202,6 +202,7 @@ export default function StartPage() {
             2026, including the Career Agent prototype&apos;s &quot;Learn Docker&quot;.
           </p>
         </section>
+        )}
       </div>
     </>
   );

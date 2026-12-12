@@ -11,20 +11,23 @@ import {
   type UpcomingCourse,
 } from '@/lib/cognipath/tutor-api';
 import { cn } from '@/lib/cognipath/theme';
+import { useUser } from '@/components/UserProvider';
 import TutorQuizModal, { percent } from './TutorQuizModal';
 
 const VISIBLE_TOPICS = 5;
 const VISIBLE_COURSES = 4;
 
 export default function TutorProgressCard({ className }: { className?: string }) {
+  const { userId } = useUser();
   const [context, setContext] = useState<TutorContext | null>(null);
   const [report, setReport] = useState<TutorReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quizTopic, setQuizTopic] = useState<TopicStatus | null>(null);
 
   useEffect(() => {
-    tutorApi.context().then(setContext, (e: Error) => setError(e.message));
-  }, []);
+    if (!userId) return;
+    tutorApi.context(userId).then(setContext, (e: Error) => setError(e.message));
+  }, [userId]);
 
   const load = useCallback(async () => {
     if (!context) return;
@@ -48,7 +51,9 @@ export default function TutorProgressCard({ className }: { className?: string })
         {report && <StatusPill atRisk={report.progress.status === 'at_risk'} />}
       </div>
 
-      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">Could not load the Tutor Agent: {error}</p>}
+      {error && (error.startsWith('no Tutor data')
+        ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">The Tutor Agent has no study data for your account yet. Your progress and practice quizzes will show up here once your courses are connected.</p>
+        : <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">Could not load the Tutor Agent: {error}</p>)}
       {!report && !error && <Loader2 className="mx-auto mt-8 h-6 w-6 animate-spin text-blue-500" aria-label="Loading study progress" />}
 
       {report && context && (

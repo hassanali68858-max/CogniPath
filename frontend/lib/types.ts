@@ -124,3 +124,34 @@ export interface Preference {
 export type ProposalStatus = "active" | "rejected" | "withdrawn";
 
 export const MODES = ["balanced", "lean_study", "lean_career", "lean_social"] as const;
+
+// ---- Shared student profile (mirrors shared/contracts/student_profile.py) ----
+export type DegreeLevel = "bachelor" | "master" | "doctoral" | "other";
+
+export interface StudentProfile {
+  user_id: string;
+  display_name: string;
+  city: string;
+  country: string;
+  languages: string[];
+  studies: {
+    degree_level: DegreeLevel | null;
+    programme: string;
+    university: string;
+    expected_graduation: string | null; // "YYYY-MM"
+    current_courses: string[];
+  };
+  career: { target_roles: string[]; countries: string[]; skills: string[] };
+  interests: string[];
+  max_event_price_eur: number | null;
+  max_travel_km: number | null;
+  availability: {
+    day_start: string;
+    day_end: string;
+    evening_after: string;
+    daily_cap_min: number;
+    free_weekdays: number[];
+  };
+  consents: { personalised_suggestions: boolean; email_events: boolean; calendar_import: boolean };
+  onboarded: boolean;
+}
