@@ -26,6 +26,7 @@ async def lifespan(app: FastAPI):
     app.state.tokens = settings.event_user_tokens
     app.state.operator_token = settings.event_operator_token
     app.state.planner_url = settings.event_planner_url
+    app.state.planner_headers = settings.planner_headers()
     app.state.engine = create_engine(settings.event_database_url, pool_pre_ping=True)
     try:
         yield
@@ -161,7 +162,9 @@ def recent_ingestion_runs(request: Request):
 
 def deliver(request: Request, user_id: str, ids: list[str] | None = None):
     try:
-        with httpx.Client(base_url=request.app.state.planner_url, timeout=10) as client:
+        with httpx.Client(
+            base_url=request.app.state.planner_url, headers=request.app.state.planner_headers, timeout=10,
+        ) as client:
             with request.app.state.engine.begin() as conn:
                 return publish(conn, client, user_id, ids)
     except LookupError as error:

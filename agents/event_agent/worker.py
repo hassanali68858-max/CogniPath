@@ -69,7 +69,9 @@ def main():
             enqueue()
         with (
             httpx.Client(timeout=20, follow_redirects=True) as client,
-            httpx.Client(timeout=10, base_url=settings.event_planner_url) as planner,
+            httpx.Client(
+                timeout=10, base_url=settings.event_planner_url, headers=settings.planner_headers(),
+            ) as planner,
             httpx.Client(timeout=45) as model_client,
         ):
             match = partial(match_nightly, engine, planner, model_client)
