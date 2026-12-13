@@ -70,7 +70,7 @@ export interface UpcomingCourse {
   from_sisu: boolean;
 }
 
-/** The demo student and planning window, shared with the Planner demo. */
+/** The demo student and the Planner horizon length; `today` is the real date, so nothing proposed is already past. */
 export interface TutorContext {
   userId: string;
   today: string;
@@ -79,8 +79,8 @@ export interface TutorContext {
 
 export const tutorApi = {
   context: async (): Promise<TutorContext> => {
-    const info = await call<{ user_id: string; horizon_start: string; days: number }>('/demo/info');
-    return { userId: info.user_id, today: info.horizon_start, days: info.days };
+    const info = await call<{ user_id: string; days: number }>('/demo/info');
+    return { userId: info.user_id, today: localToday(), days: info.days };
   },
   report: (c: TutorContext) => call<TutorReport>(`/tutor/${enc(c.userId)}/report?${window_(c)}`),
   catalogSource: () => call<CatalogSource>('/tutor/catalog/source'),
@@ -97,6 +97,11 @@ export const tutorApi = {
 };
 
 const enc = encodeURIComponent;
+
+function localToday(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
 const window_ = (c: TutorContext) => `today=${c.today}&days=${c.days}`;
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {

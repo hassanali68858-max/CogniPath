@@ -235,6 +235,11 @@ def withdraw_stale_tutor_proposals(store: PlannerStore, user_id: str, current_id
     return stale
 
 
+def tutor_today() -> date:
+    """The day the Tutor plans from outside a request's own ``today``; tests override it."""
+    return date.today()
+
+
 def tutor_context(today: date, days: int) -> TutorContext:
     return TutorContext(today=today, horizon_days=days, catalog=_catalog())
 

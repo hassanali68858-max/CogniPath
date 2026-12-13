@@ -89,9 +89,10 @@ python -m agents.planner_agent.cli --proposals tutor_proposals.json \
 python -m agents.tutor_agent.cli quiz --student student001 --topic rdf
 ```
 
-In the app, open the **Tutor** tab (see the [frontend README](../../frontend/README.md)).
-It uses the Planner demo dates. A quiz taken there changes the topic mastery and the
-suggestions. **Send suggestions to the Planner** stores them for planning.
+In the app, the **Study progress** card on the dashboard shows the Tutor (see the
+[frontend README](../../frontend/README.md)). The card and `POST /demo/seed` run the Tutor as of
+the real today, so the Planner never gets a Tutor suggestion whose deadline has passed. A quiz
+taken there changes the topic mastery and the suggestions. **Send to Planner** stores them for planning.
 
 ## LLM questions
 
