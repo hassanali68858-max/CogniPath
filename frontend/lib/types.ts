@@ -121,7 +121,7 @@ export interface Preference {
   limits?: Partial<Record<Goal, number>>;
 }
 
-export type ProposalStatus = "active" | "rejected" | "withdrawn";
+export type ProposalStatus = "active" | "rejected" | "withdrawn" | "expired";
 
 export const MODES = ["balanced", "lean_study", "lean_career", "lean_social"] as const;
 

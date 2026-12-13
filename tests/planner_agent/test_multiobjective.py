@@ -132,7 +132,8 @@ def test_batch_nimbus_and_schedule_endpoints(client, proposals, tight):
     client.put(f"/profiles/{tight.user_id}", json=tight.model_dump(mode="json"))
     raw = json.loads((FIX / "career_batch_sample.json").read_text(encoding="utf-8"))
     r = client.post("/proposals/batch", json=raw)
-    assert r.status_code == 201 and r.json() == {"stored": len(raw["proposals"]), "source_agent": "career"}
+    assert r.status_code == 201
+    assert r.json() == {"stored": len(raw["proposals"]), "expired": [], "source_agent": "career"}
     client.post("/proposals", json=[p.model_dump(mode="json") for p in proposals])
 
     bal = client.post("/planner/runs", json={"user_id": tight.user_id, "horizon_start": START.isoformat()}).json()[0]
