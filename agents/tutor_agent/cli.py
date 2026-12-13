@@ -5,7 +5,7 @@ From the repository root:
     python -m agents.tutor_agent.cli propose --student student001 --today 2026-11-02 --out tutor_proposals.json
     python -m agents.tutor_agent.cli quiz --student student001 --topic rdf
 
-Set TUTOR_QUESTION_GENERATOR=ollama to let a local Ollama model write the quiz (see quiz/llm.py).
+Set TUTOR_QUESTION_GENERATOR=ollama or openai to let a language model write the quiz (see quiz/llm.py).
 Set TUTOR_CATALOG_SOURCE=sisu to use live course data from JYU Sisu (see sisu.py).
 """
 
