@@ -25,7 +25,7 @@ import { errorText, useToast } from "@/components/Toast";
 import { useUser } from "@/components/UserProvider";
 import { WeekCalendar } from "@/components/WeekCalendar";
 import { ApiError, api } from "@/lib/api";
-import { addDays, datePart, dayLabel, minutesLabel, rangeLabel, timePart } from "@/lib/format";
+import { addDays, datePart, dayLabel, minutesLabel, rangeLabel, timePart, today } from "@/lib/format";
 import { CLASS_META, GOAL_META, MODE_META } from "@/lib/meta";
 import { type Decision, type Goal, type GoalClass, GOALS, type Plan, type PlanItem } from "@/lib/types";
 
@@ -50,7 +50,8 @@ function PlanOptions({
     <div className="fields" style={{ alignItems: "end" }}>
       <label className="field">
         <span className="field-label">First day</span>
-        <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        {/* plans never start in the past; the backend also starts a past day today instead */}
+        <input type="date" value={start} min={today()} onChange={(e) => setStart(e.target.value)} />
       </label>
       <label className="field">
         <span className="field-label">Plan {days} days</span>
@@ -169,7 +170,7 @@ export default function PlanPage() {
   const [planId, setPlanId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [week, setWeek] = useState(0);
-  const [start, setStart] = useState("2026-11-02");
+  const [start, setStart] = useState(today);
   const [days, setDays] = useState(14);
   const [notBefore, setNotBefore] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -183,10 +184,12 @@ export default function PlanPage() {
       const live = run.filter((p) => p.status !== "superseded" && (p.status !== "discarded" || p.plan_id === current.plan_id));
       setPlans(live.length ? live : [current]);
       setPlanId(current.plan_id);
-      setStart(datePart(current.horizon_start));
+      // a new plan starts from the current plan's first day, or today once that day has passed
+      const first = datePart(current.horizon_start);
+      setStart(first > today() ? first : today());
     } catch {
       setPlans([]);
-      api.demoInfo().then((d) => setStart(d.horizon_start), () => {});
+      setStart(today());
     }
   }, [userId]);
 

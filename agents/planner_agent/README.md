@@ -59,6 +59,15 @@ python -m agents.planner_agent.cli --proposals tests/planner_agent/fixtures/mock
 
 Tests: `pytest`
 
+The demo data is dated from 2 Nov 2026. Plans never place anything in the past, so to run the
+demo set the Planner's clock back before starting the backend:
+
+```
+export PLANNER_NOW=2026-11-02T08:00     # Windows: set PLANNER_NOW=2026-11-02T08:00
+```
+
+Leave `PLANNER_NOW` unset for real use.
+
 ## Steps
 
 | Step | File | Role |
@@ -81,6 +90,9 @@ Tests: `pytest`
 - A reason for every planned and left-out item
 - Accept / reject per item; rejected items are not suggested again
 - Re-planning keeps accepted items and shows what was added, moved or removed
+- Plans start today at the earliest, and nothing new is placed before now
+- Activities whose time has passed (event over, deadline gone) expire: they leave the
+  waiting list and are never planned
 - Calendar export (`.ics`) for Outlook, Google or Apple Calendar
 
 ## Interfaces with other agents (JSON only)
@@ -88,7 +100,8 @@ Tests: `pytest`
 - **Planner ← all agents**: `ProposalBatch` from `shared/contracts`, sent to `POST /proposals/batch`.
   Each activity has `fixed_time` (events) or `duration_min` + `window` (tasks with a deadline),
   `value {study, career, social}` on 0–1 (anchors 0 / 0.3 / 0.6 / 0.9), `reason`, optional `hard`
-  and `depends_on`. No `priority` field.
+  and `depends_on`. No `priority` field. Activities already over are not stored; the response
+  lists them in `expired`.
 - **Planner → other agents**: accepted sessions at `GET /planner/users/{user_id}/schedule`
   (to avoid suggesting things that clash).
 - **Planner → student**: plan versions with goal scores, trade-offs and reasons.
@@ -110,7 +123,7 @@ PostgreSQL database `cognipath`, schema `planner`: `profiles`, `proposals`, `pla
 
 ## Methods (tested)
 
-Checked with 61 automated tests and the demo data (Event and Tutor mock data plus the real
+Checked with automated tests and the demo data (Event and Tutor mock data plus the real
 Career Agent output). The versions differ in the expected direction, and impossible requests
 get a clear answer.
 

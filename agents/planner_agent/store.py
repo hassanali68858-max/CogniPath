@@ -50,6 +50,8 @@ from sqlalchemy.pool import StaticPool
 
 from shared.contracts import ActivityProposal, ItemDecision, Plan, PlannerProfile, PlanStatus
 
+from .clock import is_expired
+
 DEFAULT_DATABASE_URL = "sqlite:///cognipath_dev.db"
 
 
@@ -57,6 +59,7 @@ class ProposalStatus(str, Enum):
     ACTIVE = "active"  # can be planned
     REJECTED = "rejected"  # the user said no; never planned again unless the agent changes it
     WITHDRAWN = "withdrawn"  # the agent took it back (event cancelled, job closed)
+    EXPIRED = "expired"  # its time has passed (event over, deadline gone); planned never again
 
 
 PLANNER_SCHEMA = "planner"
@@ -225,8 +228,8 @@ class PlannerStore:
     def upsert_proposals(self, proposals: Iterable[ActivityProposal]) -> int:
         """Insert new proposals or update existing ones.
 
-        A withdrawn proposal sent again becomes active; a proposal the user
-        rejected stays rejected.
+        A withdrawn or expired proposal sent again becomes active (the agent may
+        have moved it to a new time); a proposal the user rejected stays rejected.
         """
         n = 0
         proposals = list(proposals)
@@ -244,7 +247,7 @@ class PlannerStore:
                 else:
                     row.data = data
                     row.source_agent = p.source_agent.value
-                    if row.status == ProposalStatus.WITHDRAWN.value:
+                    if row.status in (ProposalStatus.WITHDRAWN.value, ProposalStatus.EXPIRED.value):
                         row.status = ProposalStatus.ACTIVE.value
                 n += 1
         return n
@@ -259,6 +262,19 @@ class PlannerStore:
                 q = q.where(ProposalRow.user_id == user_id)
             rows = s.scalars(q.order_by(ProposalRow.created_at, ProposalRow.proposal_id)).all()
             return [ActivityProposal.model_validate(r.data) for r in rows]
+
+    def expire_proposals(self, at: datetime, user_id: Optional[str] = None) -> list[str]:
+        """Mark active proposals whose time has passed as expired; returns their proposal_ids."""
+        expired = []
+        with self._session.begin() as s:
+            q = select(ProposalRow).where(ProposalRow.status == ProposalStatus.ACTIVE.value)
+            if user_id is not None:
+                q = q.where(ProposalRow.user_id == user_id)
+            for row in s.scalars(q):
+                if is_expired(ActivityProposal.model_validate(row.data), at):
+                    row.status = ProposalStatus.EXPIRED.value
+                    expired.append(row.proposal_id)
+        return expired
 
     def proposal_status(self, user_id: str, proposal_id: str) -> Optional[ProposalStatus]:
         with self._session() as s:
