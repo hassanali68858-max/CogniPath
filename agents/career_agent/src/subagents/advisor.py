@@ -2,9 +2,8 @@ import json
 import re
 import sys
 from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
-HELSINKI = ZoneInfo("Europe/Helsinki")
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from rdflib import Graph, Namespace
 from rdflib.namespace import SKOS
@@ -21,6 +20,7 @@ from event_client import load_events  # noqa: E402
 from tutor_client import course_for_skill, fetch_courses  # noqa: E402
 
 TODAY = date.today()
+HELSINKI = ZoneInfo("Europe/Helsinki")
 
 # Event career weights (swing weighting: 100, 60, 40)
 W1 = 0.5  # Company opportunity relevance
@@ -243,7 +243,10 @@ def score_events(events, companies, missing_skills, interests, goal):
         else:
             # Event Agent: full start and end times
             start = datetime.fromisoformat(e["start"].replace("Z", "+00:00")).astimezone(HELSINKI).replace(tzinfo=None)
-            end = datetime.fromisoformat(e["end"].replace("Z", "+00:00")).astimezone(HELSINKI).replace(tzinfo=None) if e.get("end") else start
+            if e.get("end"):
+                end = datetime.fromisoformat(e["end"].replace("Z", "+00:00")).astimezone(HELSINKI).replace(tzinfo=None)
+            else:
+                end = start
             if end <= start:
                 end = start + timedelta(minutes=120)  # no real end time: assume 2 hours
                # The event is already over: the user cannot attend it, skip it
