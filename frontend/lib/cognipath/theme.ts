@@ -1,4 +1,4 @@
-import type { ActivityProposal, AgentSource, ChangeTag, GoalType } from './types';
+import type { AgentSource, ChangeTag, GoalType } from './types';
 
 export const cn = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -25,7 +25,7 @@ export const SOURCE_LABELS: Record<AgentSource, string> = {
   user: 'You',
 };
 
-export function dominantGoal(value: ActivityProposal['value']): GoalType | 'neutral' {
+export function dominantGoal(value: Partial<Record<GoalType, number>>): GoalType | 'neutral' {
   const ranked = (Object.entries(value) as [GoalType, number | undefined][])
     .filter(([, v]) => (v ?? 0) > 0)
     .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
@@ -52,4 +52,10 @@ export function fmtSlot(start: string, end: string) {
   const [y, mo, d] = s.date.split('-').map(Number);
   const day = new Date(Date.UTC(y, mo - 1, d)).toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
   return `${day} ${start.split('T')[1]}–${end.split('T')[1]}`;
+}
+/** Local "YYYY-MM-DDTHH:mm" for the current moment (no timezone suffix). */
+export function nowISO() {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 }

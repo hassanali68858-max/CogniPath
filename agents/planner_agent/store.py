@@ -28,13 +28,29 @@ from datetime import datetime
 from enum import Enum
 from typing import Iterable, Optional
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, MetaData, String, create_engine, delete, func, select, text
+from sqlalchemy import (
+    JSON,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Text,
+    create_engine,
+    delete,
+    func,
+    inspect,
+    select,
+    text,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from shared.contracts import ActivityProposal, ItemDecision, Plan, PlannerProfile, PlanStatus
+
+from .clock import is_expired
 
 DEFAULT_DATABASE_URL = "sqlite:///cognipath_dev.db"
 
@@ -43,6 +59,7 @@ class ProposalStatus(str, Enum):
     ACTIVE = "active"  # can be planned
     REJECTED = "rejected"  # the user said no; never planned again unless the agent changes it
     WITHDRAWN = "withdrawn"  # the agent took it back (event cancelled, job closed)
+    EXPIRED = "expired"  # its time has passed (event over, deadline gone); planned never again
 
 
 PLANNER_SCHEMA = "planner"
@@ -50,17 +67,29 @@ SHARED_SCHEMA = "shared"
 
 
 class Base(DeclarativeBase):
-    metadata = MetaData(schema=PLANNER_SCHEMA)
+    # Index names use the table name only ("ix_proposals_status"). The default would include the
+    # schema ("ix_planner_proposals_status"), which clashes on SQLite with indexes left over from
+    # the old planner_* tables in an existing cognipath_dev.db (SQLite index names are global).
+    metadata = MetaData(schema=PLANNER_SCHEMA, naming_convention={"ix": "ix_%(table_name)s_%(column_0_name)s"})
 
 
 class UserRow(Base):
-    """shared.users: common to all agents. The Planner only needs user_id to exist."""
+    """shared.users: common to all agents. The Planner only needs user_id to exist.
+
+    Same columns as the Career Agent's db/schema.sql, so whichever agent creates the
+    table first, the others can still write to it.
+    """
 
     __tablename__ = "users"
     __table_args__ = {"schema": SHARED_SCHEMA}
 
     user_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    name: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    email: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+SHARED_USER_COLUMNS = {"name": "TEXT", "email": "TEXT"}
 
 
 def _now() -> datetime:
@@ -148,6 +177,19 @@ class PlannerStore:
         self.engine = engine
         self._session = sessionmaker(self.engine, expire_on_commit=False)
         Base.metadata.create_all(self.engine)
+        self._add_missing_user_columns()
+
+    def _add_missing_user_columns(self) -> None:
+        """A shared.users made by an older Planner has no name/email: add them (other agents write them)."""
+        with self.engine.begin() as conn:
+            have = {
+                c["name"]
+                for c in inspect(conn).get_columns("users", schema=None if not self.is_postgres else SHARED_SCHEMA)
+            }
+            for col, sql_type in SHARED_USER_COLUMNS.items():
+                if col not in have:
+                    table = f"{SHARED_SCHEMA}.users" if self.is_postgres else "users"
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {sql_type}"))
 
     @classmethod
     def from_env(cls) -> "PlannerStore":
@@ -186,8 +228,8 @@ class PlannerStore:
     def upsert_proposals(self, proposals: Iterable[ActivityProposal]) -> int:
         """Insert new proposals or update existing ones.
 
-        A withdrawn proposal sent again becomes active; a proposal the user
-        rejected stays rejected.
+        A withdrawn or expired proposal sent again becomes active (the agent may
+        have moved it to a new time); a proposal the user rejected stays rejected.
         """
         n = 0
         proposals = list(proposals)
@@ -205,7 +247,7 @@ class PlannerStore:
                 else:
                     row.data = data
                     row.source_agent = p.source_agent.value
-                    if row.status == ProposalStatus.WITHDRAWN.value:
+                    if row.status in (ProposalStatus.WITHDRAWN.value, ProposalStatus.EXPIRED.value):
                         row.status = ProposalStatus.ACTIVE.value
                 n += 1
         return n
@@ -220,6 +262,19 @@ class PlannerStore:
                 q = q.where(ProposalRow.user_id == user_id)
             rows = s.scalars(q.order_by(ProposalRow.created_at, ProposalRow.proposal_id)).all()
             return [ActivityProposal.model_validate(r.data) for r in rows]
+
+    def expire_proposals(self, at: datetime, user_id: Optional[str] = None) -> list[str]:
+        """Mark active proposals whose time has passed as expired; returns their proposal_ids."""
+        expired = []
+        with self._session.begin() as s:
+            q = select(ProposalRow).where(ProposalRow.status == ProposalStatus.ACTIVE.value)
+            if user_id is not None:
+                q = q.where(ProposalRow.user_id == user_id)
+            for row in s.scalars(q):
+                if is_expired(ActivityProposal.model_validate(row.data), at):
+                    row.status = ProposalStatus.EXPIRED.value
+                    expired.append(row.proposal_id)
+        return expired
 
     def proposal_status(self, user_id: str, proposal_id: str) -> Optional[ProposalStatus]:
         with self._session() as s:

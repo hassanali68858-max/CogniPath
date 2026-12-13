@@ -22,9 +22,16 @@ from .plan import (
     TradeOff,
 )
 from .profile import BusyBlock, PlannerProfile
+from .student_profile import Availability, CareerGoals, Consents, DegreeLevel, StudentProfile, Studies
 
 __all__ = [
     "ActivityProposal",
+    "Availability",
+    "CareerGoals",
+    "Consents",
+    "DegreeLevel",
+    "Studies",
+    "StudentProfile",
     "ActivityType",
     "BusyBlock",
     "DroppedItem",

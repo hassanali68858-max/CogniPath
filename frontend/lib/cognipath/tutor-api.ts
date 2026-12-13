@@ -78,9 +78,10 @@ export interface TutorContext {
 }
 
 export const tutorApi = {
-  context: async (): Promise<TutorContext> => {
+  /** The student is the logged-in one (the demo student if none is given). */
+  context: async (userId?: string): Promise<TutorContext> => {
     const info = await call<{ user_id: string; days: number }>('/demo/info');
-    return { userId: info.user_id, today: localToday(), days: info.days };
+    return { userId: userId || info.user_id, today: localToday(), days: info.days };
   },
   report: (c: TutorContext) => call<TutorReport>(`/tutor/${enc(c.userId)}/report?${window_(c)}`),
   catalogSource: () => call<CatalogSource>('/tutor/catalog/source'),

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from datetime import datetime, time
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from .timezone import to_local_naive
 
 _LEGACY_FIELDS = ("weights", "fairness_weight")  # removed in Nov 2026; ignored when read
 
@@ -21,6 +23,8 @@ class BusyBlock(BaseModel):
     title: str
     start: datetime
     end: datetime
+
+    _local = field_validator("start", "end")(to_local_naive)
 
     @model_validator(mode="after")
     def _check_order(self) -> "BusyBlock":
