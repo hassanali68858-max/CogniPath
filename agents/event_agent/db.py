@@ -5,7 +5,18 @@ from alembic.config import Config
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import (
-    Boolean, Column, Date, DateTime, ForeignKey, Integer, MetaData, Table, Text, create_engine, func, select,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Table,
+    Text,
+    create_engine,
+    func,
+    select,
 )
 from sqlalchemy.dialects.postgresql import JSONB, insert
 
@@ -34,6 +45,7 @@ class Settings(BaseSettings):
     poster_tile_wait_seconds: float = Field(60, ge=0)
     event_operator_token: SecretStr | None = None
     event_planner_url: str = "http://127.0.0.1:8000"
+    service_token: SecretStr | None = None
     event_nightly_hour: int = Field(2, ge=0, le=23)
     event_nightly_minute: int = Field(0, ge=0, le=59)
 
@@ -44,6 +56,9 @@ class Settings(BaseSettings):
         if "" in values or len(values) != len(set(values)):
             raise ValueError("each user must have a distinct nonempty token")
         return tokens
+
+    def planner_headers(self) -> dict[str, str]:
+        return {"X-Service-Token": self.service_token.get_secret_value()} if self.service_token else {}
 
 
 metadata = MetaData(schema="event")
