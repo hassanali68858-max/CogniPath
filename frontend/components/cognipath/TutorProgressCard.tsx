@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/cognipath/theme';
 import { useUser } from '@/components/UserProvider';
 import TutorQuizModal, { percent } from './TutorQuizModal';
+import TutorStudySetup from './TutorStudySetup';
 
 const VISIBLE_TOPICS = 5;
 const VISIBLE_COURSES = 4;
@@ -23,6 +24,7 @@ export default function TutorProgressCard({ className }: { className?: string })
   const [report, setReport] = useState<TutorReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quizTopic, setQuizTopic] = useState<TopicStatus | null>(null);
+  const [editingStudies, setEditingStudies] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -42,21 +44,33 @@ export default function TutorProgressCard({ className }: { className?: string })
   useEffect(() => { load(); }, [load]);
 
   const closeQuiz = useCallback(() => setQuizTopic(null), []);
+  const studiesSaved = useCallback(() => {
+    setEditingStudies(false);
+    setError(null);
+    load();
+  }, [load]);
+  const needsSetup = error?.startsWith('no Tutor data') ?? false;
 
   return (
     <section className={cn('rounded-2xl bg-white p-6 ring-1 ring-slate-900/5', className)} aria-label="Study progress">
       <div className="flex items-center gap-2">
         <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
         <h2 className="font-display text-lg font-semibold text-slate-900">Study progress</h2>
-        {report && <StatusPill atRisk={report.progress.status === 'at_risk'} />}
+        {report && !editingStudies && <StatusPill atRisk={report.progress.status === 'at_risk'} />}
+        {report && !editingStudies && (
+          <button onClick={() => setEditingStudies(true)} className="border-0 bg-transparent p-0 text-xs font-semibold text-blue-700 hover:underline">
+            Edit studies
+          </button>
+        )}
       </div>
 
-      {error && (error.startsWith('no Tutor data')
-        ? <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">The Tutor Agent has no study data for your account yet. Your progress and practice quizzes will show up here once your courses are connected.</p>
-        : <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">Could not load the Tutor Agent: {error}</p>)}
+      {context && (needsSetup || editingStudies) && (
+        <TutorStudySetup userId={context.userId} onSaved={studiesSaved} onCancel={editingStudies ? () => setEditingStudies(false) : undefined} />
+      )}
+      {error && !needsSetup && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">Could not load the Tutor Agent: {error}</p>}
       {!report && !error && <Loader2 className="mx-auto mt-8 h-6 w-6 animate-spin text-blue-500" aria-label="Loading study progress" />}
 
-      {report && context && (
+      {report && context && !editingStudies && (
         <>
           <p className="mt-0.5 text-xs text-slate-500">{report.progress.programme_name} · as of {fmtDay(context.today)}</p>
           <Warnings report={report} />
@@ -177,7 +191,8 @@ function PracticeTopics({ topics, context, onQuiz }: PracticeTopicsProps) {
   return (
     <div className="mt-5 border-t border-slate-100 pt-4">
       <h3 className="text-sm font-semibold text-slate-900">Topics to practise</h3>
-      {!toPractise.length && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-green-600" /> All current topics are strong.</p>}
+      {!topics.length && <p className="mt-2 text-sm text-slate-600">Add your current courses in your profile to get practice quizzes.</p>}
+      {topics.length > 0 && !toPractise.length && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-green-600" /> All current topics are strong.</p>}
       <ul className="mt-2 list-none space-y-2 pl-0">
         {visible.map((t) => (
           <li key={t.topic_id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
