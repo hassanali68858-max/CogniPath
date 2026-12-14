@@ -23,7 +23,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
   const pending = status.plan?.items.filter((i) => i.decision === "pending").length ?? 0;
   const steps = [
-    { href: "/", label: "Start", icon: Compass, done: !!status.profile || status.proposals.length > 0, hint: "Overview" },
+    { href: "/start", label: "Start", icon: Compass, done: !!status.profile || status.proposals.length > 0, hint: "Overview" },
     {
       href: "/profile",
       label: "About you",
@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Link href="/" className="brand">
+        <Link href="/cognipath" className="brand">
           <span className="brand-mark">
             <Sparkles size={16} />
           </span>
@@ -61,6 +61,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
 
         <nav className="steps-nav">
+          <Link href="/cognipath" className="step-link">
+            <span className="step-icon">
+              <Compass size={17} />
+            </span>
+            <span className="step-text">
+              <span>My dashboard</span>
+              <small>Plan, Tutor, Career, Events</small>
+            </span>
+          </Link>
           {steps.map((s, i) => {
             const Icon = s.icon;
             return (

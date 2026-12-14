@@ -324,7 +324,7 @@ useEffect(() => {
                   {p.busy === 'run' && <Loader2 className="h-4 w-4 animate-spin" />}Make my plan
                 </button>
               ) : (
-                <Link href="/" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Go to the Start page</Link>
+                <Link href="/start" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Go to the Start page</Link>
               )}
             </div>
           </div>

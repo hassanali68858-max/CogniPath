@@ -13,7 +13,8 @@ export default auth((req) => {
   const isPublic = PUBLIC_PAGES.includes(pathname);
 
   if (!user) {
-    if (isPublic) return NextResponse.next();
+    if (pathname === '/') return NextResponse.redirect(new URL('/cognipath', req.nextUrl)); // the dashboard is the home page
+  if (isPublic) return NextResponse.next();
     const login = new URL('/login', req.nextUrl);
     if (pathname !== '/') login.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(login);
