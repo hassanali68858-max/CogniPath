@@ -10,7 +10,7 @@ import { useStatus } from "./StatusProvider";
 import { useUser } from "./UserProvider";
 
 // pages that bring their own layout (no sidebar)
-const NO_SHELL = ["/cognipath", "/login", "/signup", "/onboarding", "/settings"];
+const NO_SHELL = ["/cognipath", "/tutor", "/login", "/signup", "/onboarding", "/settings"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();

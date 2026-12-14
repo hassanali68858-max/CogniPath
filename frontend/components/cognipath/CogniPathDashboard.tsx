@@ -26,6 +26,7 @@ import DecisionReviewPanel from './DecisionReviewPanel';
 import TutorProgressCard from './TutorProgressCard';
 import CareerMatchesLive from './CareerMatchesLive';
 import EventMatchesLive from './EventMatchesLive';
+import AgentHub from './AgentHub';
 import { api } from '@/lib/api';
 import type { StudentProfile } from '@/lib/types';
 import { useUser } from '@/components/UserProvider';
@@ -291,6 +292,7 @@ useEffect(() => {
       </header>
 
       <main className="mx-auto max-w-375 space-y-8 px-4 py-6 sm:px-6">
+        <AgentHub />
         <ProfileOverview
   profile={studentProfile}
   loading={profileLoading}
