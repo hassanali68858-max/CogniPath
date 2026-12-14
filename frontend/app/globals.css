@@ -395,6 +395,7 @@ code {
 
 /* ============ cards ============ */
 .card {
+  min-width: 0;
   background: var(--surface);
   border: 0;
   border-radius: 16px;
@@ -411,6 +412,7 @@ code {
 }
 
 .card-head {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -575,6 +577,8 @@ code {
 input,
 select,
 textarea {
+  max-width: 100%;
+  min-width: 0;
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -1473,6 +1477,7 @@ a.journey-card:hover {
 }
 
 .week-tabs {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1808,7 +1813,7 @@ details.options[open] summary {
 /* ============ responsive ============ */
 @media (max-width: 1180px) {
   .plan-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .review {
