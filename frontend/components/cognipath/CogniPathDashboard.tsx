@@ -293,7 +293,7 @@ useEffect(() => {
         {p.loading ? (
           <div className="space-y-5" aria-busy="true">
             <div className="h-16 w-80 animate-pulse rounded-2xl bg-slate-200/70" />
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px]">
               <div className="h-140 animate-pulse rounded-2xl bg-slate-200/70" />
               <div className="h-140 animate-pulse rounded-2xl bg-slate-200/70" />
             </div>
@@ -349,7 +349,7 @@ useEffect(() => {
               </div>
             )}
 
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px]">
               <WeeklyCalendarGrid
                 key={active.id}
                 className="animate-fade-in"
@@ -359,27 +359,28 @@ useEffect(() => {
                 today={inPlan ? clock.slice(0, 10) : ''}
                 now={inPlan ? clock : ''}
               />
-              <DecisionReviewPanel
-                className="xl:sticky xl:top-28"
-                items={active.items}
-                dropped={active.dropped_items}
-                commitments={p.commitments}
-                readOnly={p.readOnly}
-                busy={p.busy !== null}
-                onDecide={p.decide}
-                onReplan={p.replan}
-                isReplanning={p.busy === 'replan'}
-              />
+              <div className="w-full min-w-0 space-y-5">
+                <DecisionReviewPanel
+                  items={active.items}
+                  dropped={active.dropped_items}
+                  commitments={p.commitments}
+                  readOnly={p.readOnly}
+                  busy={p.busy !== null}
+                  onDecide={p.decide}
+                  onReplan={p.replan}
+                  isReplanning={p.busy === 'replan'}
+                />
+                <PlanTools
+                  plan={p.activePlan}
+                  userId={p.userId}
+                  readOnly={p.readOnly}
+                  busy={p.busy !== null}
+                  steering={p.busy === 'steer'}
+                  refreshKey={(active.items.map((i) => i.decision ?? '').join(',')) + active.id}
+                  onSteer={p.steer}
+                />
+              </div>
             </div>
-            <PlanTools
-              plan={p.activePlan}
-              userId={p.userId}
-              readOnly={p.readOnly}
-              busy={p.busy !== null}
-              steering={p.busy === 'steer'}
-              refreshKey={(active.items.map((i) => i.decision ?? '').join(',')) + active.id}
-              onSteer={p.steer}
-            />
           </>
         )}
 

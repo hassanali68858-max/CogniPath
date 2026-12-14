@@ -128,7 +128,8 @@ export default function WeeklyCalendarGrid({ items, commitments, weekStart, toda
 
   return (
     <section aria-label="Weekly calendar" className={cn('overflow-hidden rounded-2xl bg-white ring-1 ring-slate-900/5', className)}>
-      <div ref={outerRef} className="relative">
+      <AgendaView days={days} byDay={byDay} today={today ?? ''} />
+      <div ref={outerRef} className="relative hidden md:block">
         <div className="max-h-170 overflow-auto">
           <div className="[display:grid] min-w-[880px]" style={{ gridTemplateColumns: '56px repeat(7, minmax(112px, 1fr))' }}>
             <div className="sticky top-0 z-20 bg-white/95 backdrop-blur" />
@@ -234,6 +235,58 @@ export default function WeeklyCalendarGrid({ items, commitments, weekStart, toda
         )}
       </div>
     </section>
+  );
+}
+
+/** Phone view: one block per day with the sessions in time order (the week grid needs a wide screen). */
+function AgendaView({ days, byDay, today }: { days: { iso: string; label: string; day: number }[]; byDay: Placed[][]; today: string }) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const time = (iso: string) => iso.slice(11, 16);
+  return (
+    <div className="space-y-5 p-4 md:hidden">
+      {days.map((d, i) => {
+        const cards = byDay[i].map((p) => p.card);
+        return (
+          <div key={d.iso}>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              {d.label} {d.day}
+              {d.iso === today && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">Today</span>}
+            </h3>
+            {cards.length === 0 ? (
+              <p className="mt-1 text-xs text-slate-400">Nothing planned</p>
+            ) : (
+              <ul className="mt-2 list-none space-y-2 pl-0">
+                {cards.map((c) => {
+                  const dot = c.item ? GOAL_STYLES[dominantGoal(c.item.value)].dot : 'bg-slate-400';
+                  const open = openKey === c.key;
+                  return (
+                    <li key={c.key} className="overflow-hidden rounded-xl bg-slate-50 ring-1 ring-slate-900/5">
+                      <button type="button" aria-expanded={open} onClick={() => setOpenKey(open ? null : c.key)}
+                        className="flex w-full items-center gap-3 border-0 bg-transparent p-3 text-left">
+                        <span className={cn('h-9 w-1 shrink-0 rounded-full', dot)} />
+                        <span className="min-w-0 flex-1">
+                          <span className={cn('flex items-center gap-1.5 text-sm font-semibold text-slate-900', c.item?.decision === 'rejected' && 'line-through')}>
+                            {c.commitment && <Lock className="h-3 w-3 shrink-0 text-slate-400" aria-hidden />}
+                            {c.item?.decision === 'accepted' && <Check className="h-3.5 w-3.5 shrink-0 text-green-700" aria-hidden />}
+                            <span className="min-w-0 break-words">{c.title}</span>
+                          </span>
+                          <span className="text-xs tabular-nums text-slate-500">{time(c.start)}–{time(c.end)}</span>
+                        </span>
+                      </button>
+                      {open && (
+                        <div className="border-t border-slate-200/70 bg-white p-4">
+                          {c.item ? <ItemDetails item={c.item} /> : <CommitmentDetails card={c} />}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
