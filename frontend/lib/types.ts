@@ -155,3 +155,13 @@ export interface StudentProfile {
   consents: { personalised_suggestions: boolean; email_events: boolean; calendar_import: boolean };
   onboarded: boolean;
 }
+
+/** An accepted session saved by the Planner (GET /planner/users/{id}/schedule). */
+export interface ScheduledActivity {
+  proposal_id: string;
+  plan_id: string;
+  title: string;
+  source_agents: string[];
+  start: string;
+  end: string;
+}

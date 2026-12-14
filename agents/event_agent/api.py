@@ -25,6 +25,7 @@ async def lifespan(app: FastAPI):
     settings = Settings()
     app.state.tokens = settings.event_user_tokens
     app.state.operator_token = settings.event_operator_token
+    app.state.service_token = settings.service_token
     app.state.planner_url = settings.event_planner_url
     app.state.planner_headers = settings.planner_headers()
     app.state.engine = create_engine(settings.event_database_url, pool_pre_ping=True)
@@ -38,11 +39,26 @@ app = FastAPI(title="CogniPath Event Agent", lifespan=lifespan)
 bearer = HTTPBearer(auto_error=False)
 
 
+def from_gateway(request: Request, user_id: str | None = None) -> bool:
+    """True when the request comes from the frontend gateway: it sends the shared SERVICE_TOKEN (the same one
+    the Planner and the backend use) and the logged-in student in X-User-Id. This lets every signed-up student
+    use the agent without a hand-made per-user token in EVENT_USER_TOKENS. The gateway only passes a student's
+    own id, so the id in the URL must equal X-User-Id."""
+    expected = getattr(request.app.state, "service_token", None)
+    sent = request.headers.get("x-service-token")
+    who = request.headers.get("x-user-id")
+    if not (expected and sent and who and compare_digest(sent.encode(), expected.get_secret_value().encode())):
+        return False
+    return user_id is None or who == user_id
+
+
 def authorize(
     user_id: str,
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> None:
+    if from_gateway(request, user_id):
+        return
     expected = request.app.state.tokens.get(user_id)
     check_token(expected, credentials)
 
@@ -69,6 +85,8 @@ def authorize_catalog(
     request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
 ) -> None:
+    if from_gateway(request):
+        return
     tokens = request.app.state.tokens.values()
     if any(token_matches(token, credentials) for token in tokens):
         return

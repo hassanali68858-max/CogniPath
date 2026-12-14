@@ -10,6 +10,7 @@ import { UserProvider } from "@/components/UserProvider";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 
 import "./globals.css";
+import "./cognipath/dashboard.css"; // after globals.css so Tailwind layers keep their order
 
 const figtree = Figtree({
   subsets: ["latin"],

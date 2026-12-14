@@ -1,4 +1,5 @@
 
+import os
 from datetime import datetime, timezone
 from typing import Any
 
@@ -7,17 +8,23 @@ from fastapi import APIRouter
 
 router = APIRouter(prefix="/api/dashboard", tags=["Dashboard"])
 
-CAREER_API_URL = "http://127.0.0.1:8001"
-EVENT_API_URL = "http://127.0.0.1:8002"
+CAREER_API_URL = os.environ.get("CAREER_URL", "http://127.0.0.1:8001")
+EVENT_API_URL = os.environ.get("EVENT_URL", "http://127.0.0.1:8002")
+
+
+def event_headers(user_id: str) -> dict[str, str]:
+    """The Event Agent accepts the shared service token + the student id (see agents/event_agent/api.py)."""
+    return {"X-Service-Token": os.environ.get("SERVICE_TOKEN", ""), "X-User-Id": user_id}
 
 
 async def fetch_agent_data(
     client: httpx.AsyncClient,
     url: str,
+    headers: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Fetch data from an agent without failing the whole dashboard."""
     try:
-        response = await client.get(url, timeout=10.0)
+        response = await client.get(url, headers=headers, timeout=10.0)
         response.raise_for_status()
         return {
             "status": "ready",
@@ -55,6 +62,7 @@ async def get_dashboard_summary(user_id: str):
         event_data = await fetch_agent_data(
             client,
             f"{EVENT_API_URL}/events",
+            event_headers(user_id),
         )
 
     return {

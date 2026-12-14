@@ -1,7 +1,9 @@
 // Calls to the Career Agent API (agents/career_agent/src/api.py).
 // It runs on its own port: uvicorn api:app --reload --port 8001
 
-export const CAREER_URL = process.env.NEXT_PUBLIC_CAREER_URL ?? "http://127.0.0.1:8001";
+// The browser never calls the Career Agent directly: /api/career/... goes through the gateway
+// (app/api/[...path]/route.ts), which checks the login and forwards to the agent (env CAREER_URL).
+export const CAREER_URL = "/api/career";
 
 export const STATUSES = ["planned", "applied", "interview", "rejected", "offer"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -43,7 +45,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     res = await fetch(`${CAREER_URL}${path}`, init);
   } catch {
-    throw new Error("Career Agent is not running. Start it with: uvicorn api:app --reload --port 8001");
+    throw new Error("Cannot reach the Career Agent. Is it running?");
   }
   if (!res.ok) {
     const body = await res.json().catch(() => null);
