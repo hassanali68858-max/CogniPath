@@ -33,13 +33,21 @@ export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!setup) return;
-    setBusy(true);
     setError(null);
+    const grad = profile?.studies.expected_graduation; // "YYYY-MM" from Settings
+    if (grad && setup.study_start.slice(0, 7) >= grad) {
+      setError(`Your study start (${setup.study_start}) is not before your expected graduation (${grad}). Choose an earlier study start, or change your graduation date in Settings.`);
+      return;
+    }
+    setBusy(true);
     try {
       await tutorApi.saveStudies(userId, setup);
       onSaved();
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message;
+      setError(/after study_start/.test(msg)
+        ? 'Your expected graduation must be after your study start. Check both dates (graduation is in Settings).'
+        : msg);
     } finally {
       setBusy(false);
     }
