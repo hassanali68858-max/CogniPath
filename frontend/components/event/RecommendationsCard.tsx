@@ -26,6 +26,8 @@ export function EventLine({ e }: { e: EventInfo }) {
   );
 }
 
+const CRITERIA_LABEL: Record<string, string> = { interest: "Interest", language: "Language", attendance: "Online / in person", travel: "Travel" };
+
 /** The events the agent picked for this student, with a button to send them to the Planner. */
 export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: number; hasPrefs: boolean }) {
   const { userId } = useUser();
@@ -112,6 +114,15 @@ export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: numb
                 </div>
                 <EventLine e={r.event} />
                 <p className="small" style={{ margin: "6px 0 0" }}>{r.reason}</p>
+                {r.criteria && Object.keys(r.criteria).length > 0 && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }} aria-label="Why it fits">
+                    {Object.entries(r.criteria).map(([k, v]) => (
+                      <span key={k} className="chip" title={`${CRITERIA_LABEL[k] ?? k}: ${Math.round(v * 100)}%`}>
+                        {CRITERIA_LABEL[k] ?? k} {Math.round(v * 100)}%
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="row" style={{ gap: 6 }}>
                 {r.event.url && (
