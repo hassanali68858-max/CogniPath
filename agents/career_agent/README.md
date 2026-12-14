@@ -86,8 +86,9 @@ npm run dev
 Open http://localhost:3000/career (menu item **Career Agent**) for preferences, CV upload,
 job search, applications and the calendar. The **Internship matches** card on
 http://localhost:3000/cognipath also reads from the Career API (matches and cover letter).
-Choose the student in the left menu (field **Student**). The frontend calls the Career API at
-`NEXT_PUBLIC_CAREER_URL` (default `http://127.0.0.1:8001`).
+The student is the one who is logged in. The frontend does not call the Career API from the browser:
+requests go to `/api/career/...` on the Next.js server, which checks the login and forwards them to
+`CAREER_URL` (default `http://127.0.0.1:8001`, set in `frontend/.env.local`).
 
 Optional, the older Streamlit UI (port 8501):
 ~~~

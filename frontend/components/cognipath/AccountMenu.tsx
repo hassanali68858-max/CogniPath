@@ -11,7 +11,9 @@ export default function AccountMenu() {
   return (
     <div className="flex items-center gap-1 text-sm">
       {name && <span className="mr-1 hidden max-w-40 truncate text-slate-600 sm:inline">{name}</span>}
-      <Link href="/settings" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"><Settings className="h-4 w-4" />Settings</Link>
+      <Link href="/career" style={{ color: '#334155' }} className="hidden items-center rounded-full px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 sm:inline-flex">Career</Link>
+      <Link href="/events" style={{ color: '#334155' }} className="hidden items-center rounded-full px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100 sm:inline-flex">Events</Link>
+      <Link href="/settings" style={{ color: '#334155' }} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"><Settings className="h-4 w-4" />Settings</Link>
       <button type="button" onClick={() => signOut({ callbackUrl: '/login' })} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-100"><LogOut className="h-4 w-4" />Sign out</button>
     </div>
   );

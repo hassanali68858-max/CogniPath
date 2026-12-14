@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, CalendarCheck, CircleCheckBig, CircleDashed, Compass, Inbox, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Briefcase, CalendarCheck, Ticket, CircleCheckBig, CircleDashed, Compass, Inbox, SlidersHorizontal, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
@@ -88,6 +88,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Agent pages (not numbered steps) */}
         <nav className="steps-nav">
+          <Link href="/events" className={`step-link${path === "/events" ? " active" : ""}`}>
+            <span className="step-icon">
+              <Ticket size={17} />
+            </span>
+            <span className="step-text">
+              <span>Event Agent</span>
+              <small>Events, posters</small>
+            </span>
+          </Link>
           <Link href="/career" className={`step-link${path === "/career" ? " active" : ""}`}>
             <span className="step-icon">
               <Briefcase size={17} />

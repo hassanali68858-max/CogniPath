@@ -6,8 +6,8 @@ import type { InternshipMatch } from '@/lib/cognipath/types';
 import { cn } from '@/lib/cognipath/theme';
 import { useUser } from '@/components/UserProvider';
 
-// Where the Career Agent API runs (uvicorn api:app --port 8001)
-const CAREER_URL = process.env.NEXT_PUBLIC_CAREER_URL ?? 'http://127.0.0.1:8001';
+// The Career Agent is reached through the gateway (/api/career/...), never directly.
+const CAREER_URL = '/api/career';
 
 // What the Career Agent's /apply endpoints return while the graph waits for the user
 type ApplyStep = {

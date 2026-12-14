@@ -6,8 +6,8 @@ import { MOCK_MATCHES } from '@/lib/cognipath/mock-data';
 import { useUser } from '@/components/UserProvider';
 import CareerSkillGapCard from './CareerSkillGapCard';
 
-// Where the Career Agent API runs (uvicorn api:app --port 8001)
-const CAREER_URL = process.env.NEXT_PUBLIC_CAREER_URL ?? 'http://127.0.0.1:8001';
+// The Career Agent is reached through the gateway (/api/career/...), never directly.
+const CAREER_URL = '/api/career';
 
 /** Loads real job matches from the Career Agent. Shows demo data if the API is not running. */
 export default function CareerMatchesLive() {

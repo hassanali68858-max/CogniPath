@@ -25,6 +25,7 @@ import PlanVersionSwitcher from './PlanVersionSwitcher';
 import DecisionReviewPanel from './DecisionReviewPanel';
 import TutorProgressCard from './TutorProgressCard';
 import CareerMatchesLive from './CareerMatchesLive';
+import EventMatchesLive from './EventMatchesLive';
 import { api } from '@/lib/api';
 import type { StudentProfile } from '@/lib/types';
 import { useUser } from '@/components/UserProvider';
@@ -381,9 +382,10 @@ useEffect(() => {
 
         <section aria-labelledby="goals-heading">
           <h2 id="goals-heading" className="mb-3 font-display text-xl font-semibold tracking-tight">Keep your goals on track</h2>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <TutorProgressCard />
             <CareerMatchesLive />
+            <EventMatchesLive />
           </div>
         </section>
       </main>
