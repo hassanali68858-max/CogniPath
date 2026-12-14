@@ -3,6 +3,7 @@
 import { Ticket } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { CatalogCard } from "@/components/event/CatalogCard";
 import { PosterCard } from "@/components/event/PosterCard";
 import { PreferencesCard } from "@/components/event/PreferencesCard";
 import { RecommendationsCard } from "@/components/event/RecommendationsCard";
@@ -50,6 +51,9 @@ export default function EventsPage() {
       </div>
       <div style={{ marginTop: 16 }}>
         <RecommendationsCard refreshKey={refreshKey} hasPrefs={hasPrefs} />
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <CatalogCard />
       </div>
     </>
   );

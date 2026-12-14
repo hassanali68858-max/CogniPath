@@ -34,10 +34,14 @@ export type Recommendation = {
   event: EventInfo;
   score: number; // 0-1
   reason: string;
+  /** how well each part fits, 0-1: interest, language, attendance, travel */
+  criteria?: Record<string, number> | null;
   decision: "recommend" | "consider" | string;
   scored_at: string;
   delivery_status: string | null; // "published" once the Planner has it
 };
+
+export type CatalogPage = { total: number; limit: number; offset: number; events: { id: string; event: EventInfo }[] };
 
 export type PublishResult = { published: string[]; unchanged: string[]; skipped: string[]; failed: string[]; withdrawn: string[] };
 
@@ -113,5 +117,7 @@ export const eventApi = {
     return call<PosterResult>(`/poster-analysis/${enc(u)}`, { method: "POST", body: form });
   },
   /** Size of the shared event catalog (for the dashboard card). */
+  /** One page of the shared event catalog (GET /events?limit=&offset=). */
+  catalog: (limit = 50, offset = 0) => call<CatalogPage>(`/events?limit=${limit}&offset=${offset}`),
   catalogTotal: () => call<{ total: number }>(`/events?limit=1`),
 };
