@@ -5,10 +5,10 @@ import { Check, CheckCircle2, Loader2, X } from 'lucide-react';
 import { tutorApi, type QuizResult, type QuizView, type TopicStatus, type TutorContext } from '@/lib/cognipath/tutor-api';
 import { cn } from '@/lib/cognipath/theme';
 
-type Props = { topic: TopicStatus; context: TutorContext; onGraded: () => void; onClose: () => void };
+type Props = { topic: TopicStatus; context: TutorContext; questions?: number; onGraded: () => void; onClose: () => void };
 
 /** A quiz made and graded by the Tutor backend; the answers are only known after grading. */
-export default function TutorQuizModal({ topic, context, onGraded, onClose }: Props) {
+export default function TutorQuizModal({ topic, context, questions = 5, onGraded, onClose }: Props) {
   const [quiz, setQuiz] = useState<QuizView | null>(null);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [index, setIndex] = useState(0);
@@ -17,11 +17,11 @@ export default function TutorQuizModal({ topic, context, onGraded, onClose }: Pr
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    tutorApi.newQuiz(context, topic.topic_id).then(
+    tutorApi.newQuiz(context, topic.topic_id, questions).then(
       (q) => { setQuiz(q); setAnswers(q.questions.map(() => null)); },
       (e: Error) => setError(e.message),
     );
-  }, [context, topic.topic_id]);
+  }, [context, topic.topic_id, questions]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

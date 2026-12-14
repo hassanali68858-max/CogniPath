@@ -1,10 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, Loader2, RefreshCw, Send } from 'lucide-react';
+import Link from 'next/link';
+import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, ExternalLink, Loader2, RefreshCw, Save, Send, Users } from 'lucide-react';
 import {
   tutorApi,
+  type CatalogOptions,
   type CatalogSource,
+  type ForumLink,
   type TopicStatus,
   type TutorContext,
   type TutorReport,
@@ -12,6 +15,8 @@ import {
 } from '@/lib/cognipath/tutor-api';
 import { cn } from '@/lib/cognipath/theme';
 import { useUser } from '@/components/UserProvider';
+import { api } from '@/lib/api';
+import type { StudentProfile } from '@/lib/types';
 import TutorQuizModal, { percent } from './TutorQuizModal';
 import TutorStudySetup from './TutorStudySetup';
 
@@ -24,6 +29,7 @@ export default function TutorProgressCard({ className }: { className?: string })
   const [report, setReport] = useState<TutorReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quizTopic, setQuizTopic] = useState<TopicStatus | null>(null);
+  const [quizLength, setQuizLength] = useState(5);
   const [editingStudies, setEditingStudies] = useState(false);
 
   useEffect(() => {
@@ -76,9 +82,16 @@ export default function TutorProgressCard({ className }: { className?: string })
           <Warnings report={report} />
           <Credits report={report} />
           <NextCourses context={context} />
-          <PracticeTopics topics={report.topics} context={context} onQuiz={setQuizTopic} />
+          <PracticeTopics
+            topics={report.topics}
+            context={context}
+            userId={context.userId}
+            onQuiz={(t, n) => { setQuizLength(n); setQuizTopic(t); }}
+            onProfileChanged={load}
+          />
+          <Forums forums={report.forums ?? []} />
           <SendToPlanner context={context} count={report.proposals.length} onSent={load} />
-          {quizTopic && <TutorQuizModal topic={quizTopic} context={context} onGraded={load} onClose={closeQuiz} />}
+          {quizTopic && <TutorQuizModal topic={quizTopic} context={context} questions={quizLength} onGraded={load} onClose={closeQuiz} />}
         </>
       )}
     </section>
@@ -181,37 +194,179 @@ function SourceBadge({ source }: { source: CatalogSource }) {
   );
 }
 
-type PracticeTopicsProps = { topics: TopicStatus[]; context: TutorContext; onQuiz: (t: TopicStatus) => void };
+type PracticeTopicsProps = {
+  topics: TopicStatus[];
+  context: TutorContext;
+  userId: string;
+  onQuiz: (topic: TopicStatus, questions: number) => void;
+  onProfileChanged: () => void;
+};
 
-function PracticeTopics({ topics, context, onQuiz }: PracticeTopicsProps) {
+const QUIZ_LENGTHS = [3, 5, 10] as const;
+
+/** Practice quizzes: every topic of the courses the student takes now, weakest first. */
+function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: PracticeTopicsProps) {
   const [showAll, setShowAll] = useState(false);
-  const toPractise = practiceList(topics, context);
-  const visible = showAll ? toPractise : toPractise.slice(0, VISIBLE_TOPICS);
+  const [length, setLength] = useState<number>(5);
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
+
+  const loadProfile = useCallback(() => {
+    api.getStudentProfile(userId).then(setProfile, () => setProfile(null));
+  }, [userId]);
+  useEffect(loadProfile, [loadProfile]);
+
+  const ordered = orderTopics(topics, context);
+  const visible = showAll ? ordered : ordered.slice(0, VISIBLE_TOPICS);
+  const due = ordered.filter((t) => t.level !== 'strong').length;
+  const consent = profile?.consents.personalised_suggestions !== false;
+  const currentCourses = profile?.studies.current_courses ?? [];
 
   return (
-    <div className="mt-5 border-t border-slate-100 pt-4">
-      <h3 className="text-sm font-semibold text-slate-900">Topics to practise</h3>
-      {!topics.length && <p className="mt-2 text-sm text-slate-600">Add your current courses in your profile to get practice quizzes.</p>}
-      {topics.length > 0 && !toPractise.length && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600"><CheckCircle2 className="h-4 w-4 text-green-600" /> All current topics are strong.</p>}
-      <ul className="mt-2 list-none space-y-2 pl-0">
-        {visible.map((t) => (
-          <li key={t.topic_id} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-slate-800">{t.name}</p>
-              <p className="text-xs text-slate-500">{t.course_code} · {topicHint(t, context)}</p>
-            </div>
-            <button onClick={() => onQuiz(t)} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border-0 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-              {t.level === 'strong' ? <RefreshCw className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
-              {t.level === 'strong' ? 'Refresh quiz' : 'Start practice quiz'}
+    <div className="mt-5 border-t border-slate-100 pt-4" id="practice">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-slate-900">Practice quizzes</h3>
+          <p className="mt-0.5 text-xs text-slate-500">Short multiple-choice quizzes on the topics of the courses you take now.</p>
+        </div>
+        {topics.length > 0 && (
+          <div className="flex items-center gap-1.5 text-xs text-slate-600" role="group" aria-label="Questions per quiz">
+            <span>Questions</span>
+            {QUIZ_LENGTHS.map((n) => (
+              <button key={n} type="button" aria-pressed={length === n} onClick={() => setLength(n)}
+                className={cn('rounded-full border-0 px-2.5 py-1 font-semibold', length === n ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200')}>{n}</button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {topics.length === 0 && (
+        !consent ? (
+          <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+            Personalised suggestions are switched off in your privacy settings, so the Tutor cannot use your current courses.{' '}
+            <Link href="/settings" style={{ color: '#1d4ed8' }} className="font-semibold hover:underline">Open Settings</Link> and turn them on to get quizzes.
+          </div>
+        ) : (
+          <CurrentCoursesPicker userId={userId} profile={profile} currentCourses={currentCourses} onSaved={() => { loadProfile(); onProfileChanged(); }} />
+        )
+      )}
+
+      {topics.length > 0 && (
+        <>
+          <p className="mt-2 text-xs text-slate-600">
+            {due > 0 ? `${due} topic${due === 1 ? '' : 's'} need practice.` : 'All topics are strong. You can still practise again.'}
+          </p>
+          <ul className="mt-2 list-none space-y-2 pl-0">
+            {visible.map((t) => (
+              <li key={t.topic_id} className="rounded-xl bg-slate-50 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-800">{t.name}</p>
+                    <p className="text-xs text-slate-500">{t.course_code} · {topicHint(t, context)}</p>
+                  </div>
+                  <button onClick={() => onQuiz(t, length)} className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-lg border-0 px-3 py-1.5 text-xs font-semibold', t.level === 'strong' ? 'bg-white text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700')}>
+                    {t.level === 'strong' ? <RefreshCw className="h-3.5 w-3.5" /> : <BookOpen className="h-3.5 w-3.5" />}
+                    {t.level === 'strong' ? 'Practise again' : t.level === 'untested' ? 'Start quiz' : 'Practise'}
+                  </button>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((t.mastery ?? 0) * 100)} aria-label={`Mastery of ${t.name}`}>
+                  <div className={cn('h-full rounded-full', t.level === 'strong' ? 'bg-green-500' : t.level === 'weak' ? 'bg-amber-500' : 'bg-slate-300')} style={{ width: `${Math.round((t.mastery ?? 0) * 100)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {ordered.length > VISIBLE_TOPICS && (
+            <button onClick={() => setShowAll((x) => !x)} className="mt-2 border-0 bg-transparent p-0 text-xs font-semibold text-blue-700 hover:underline">
+              {showAll ? 'Show fewer' : `Show all ${ordered.length} topics`}
             </button>
+          )}
+          <p className="mt-3 text-xs text-slate-500">
+            Courses you take now: {currentCourses.length ? currentCourses.join(', ') : 'none'} ·{' '}
+            <Link href="/settings" style={{ color: '#1d4ed8' }} className="font-medium hover:underline">change in Settings</Link>
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Empty state of the quiz section: pick the courses you take now, saved to the shared profile. */
+function CurrentCoursesPicker({ userId, profile, currentCourses, onSaved }: { userId: string; profile: StudentProfile | null; currentCourses: string[]; onSaved: () => void }) {
+  const [options, setOptions] = useState<CatalogOptions | null>(null);
+  const [picked, setPicked] = useState<string[]>(currentCourses);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => { tutorApi.catalogOptions().then(setOptions, (e: Error) => setError(e.message)); }, []);
+  useEffect(() => { setPicked(currentCourses); }, [currentCourses.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const fresh = await api.getStudentProfile(userId); // never overwrite newer settings with old data
+      await api.putStudentProfile({ ...fresh, studies: { ...fresh.studies, current_courses: picked } });
+      setSaved(true);
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const toggle = (code: string) => setPicked((p) => (p.includes(code) ? p.filter((c) => c !== code) : [...p, code]));
+
+  return (
+    <div className="mt-3 rounded-xl bg-blue-50/70 p-4 ring-1 ring-blue-900/10">
+      <p className="text-sm font-semibold text-slate-900">Which courses do you take now?</p>
+      <p className="mt-1 text-xs text-slate-600">
+        Quizzes are made for the courses you are taking now. Tick them and the topics appear here.
+        Not every course has quiz topics yet (in the demo catalog: TIES4570 and COG1010).
+      </p>
+      {!options && !error && <Loader2 className="mt-3 h-4 w-4 animate-spin text-blue-500" aria-label="Loading courses" />}
+      {options && (
+        <ul className="mt-3 max-h-44 list-none space-y-0.5 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1.5">
+          {options.courses.map((c) => (
+            <li key={c.code}>
+              <label className={cn('flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs text-slate-700 hover:bg-slate-50', picked.includes(c.code) && 'bg-blue-50')}>
+                <input type="checkbox" checked={picked.includes(c.code)} onChange={() => toggle(c.code)} className="h-4 w-4 accent-blue-600" />
+                <span className="min-w-0 flex-1">{c.label}</span>
+                <span className="shrink-0 text-slate-500">{c.credits} cr</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      )}
+      {error && <p role="alert" className="mt-2 text-xs text-red-800">Could not save: {error}</p>}
+      {saved && !error && <p role="status" className="mt-2 text-xs text-slate-600">Saved. If no topics appear, these courses have no quiz topics yet.</p>}
+      <div className="mt-3 flex justify-end">
+        <button onClick={save} disabled={busy || !profile || !picked.length} className="inline-flex items-center gap-1.5 rounded-lg border-0 bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />} Save my courses
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Forums and communities the Tutor found for the student's courses and interests (not scheduled by the Planner). */
+function Forums({ forums }: { forums: ForumLink[] }) {
+  if (!forums.length) return null;
+  return (
+    <div className="mt-5 border-t border-slate-100 pt-4">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Users className="h-4 w-4 text-blue-600" />Communities for you</h3>
+      <ul className="mt-2 list-none space-y-2 pl-0">
+        {forums.map((f) => (
+          <li key={f.title} className="rounded-xl bg-slate-50 px-3 py-2">
+            {f.url ? (
+              <a href={f.url} target="_blank" rel="noreferrer" style={{ color: '#1d4ed8' }} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">{f.title}<ExternalLink className="h-3 w-3" /></a>
+            ) : (
+              <p className="text-sm font-medium text-slate-800">{f.title}</p>
+            )}
+            <p className="text-xs text-slate-500">{f.reason}</p>
           </li>
         ))}
       </ul>
-      {toPractise.length > VISIBLE_TOPICS && (
-        <button onClick={() => setShowAll((s) => !s)} className="mt-2 border-0 bg-transparent p-0 text-xs font-semibold text-blue-700 hover:underline">
-          {showAll ? 'Show fewer' : `Show all ${toPractise.length} topics`}
-        </button>
-      )}
     </div>
   );
 }
@@ -244,15 +399,12 @@ function SendToPlanner({ context, count, onSent }: { context: TutorContext; coun
   );
 }
 
-/** Weak topics (weakest first), then untested ones, then strong topics with a refresh due in the window. */
-function practiceList(topics: TopicStatus[], context: TutorContext): TopicStatus[] {
-  const horizonEnd = addDays(context.today, context.days - 1); // inclusive, as in the backend
+/** All topics: weak first (weakest first), then untested, then strong ones (soonest refresh first). */
+function orderTopics(topics: TopicStatus[], _context: TutorContext): TopicStatus[] {
   const weak = topics.filter((t) => t.level === 'weak').sort((a, b) => (a.mastery ?? 0) - (b.mastery ?? 0));
   const untested = topics.filter((t) => t.level === 'untested');
-  const refresh = topics
-    .filter((t) => t.level === 'strong' && t.next_review && t.next_review <= horizonEnd)
-    .sort((a, b) => a.next_review!.localeCompare(b.next_review!));
-  return [...weak, ...untested, ...refresh];
+  const strong = topics.filter((t) => t.level === 'strong').sort((a, b) => (a.next_review ?? '').localeCompare(b.next_review ?? ''));
+  return [...weak, ...untested, ...strong];
 }
 
 function topicHint(t: TopicStatus, context: TutorContext): string {

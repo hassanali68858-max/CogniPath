@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 
 import { AuthShell, ErrorNote } from '@/components/account/AuthShell';
-import { Field, inputClass } from '@/components/account/fields';
+import { Field, PasswordInput, inputClass } from '@/components/account/fields';
 
 const DEMO_LOGIN = process.env.NEXT_PUBLIC_DEMO_LOGIN === 'true';
 
@@ -36,7 +36,7 @@ function LoginForm() {
     <AuthShell title="Welcome back" subtitle="Log in to see your week." footer={<>New here? <Link href="/signup">Create an account</Link></>}>
       <form className="acct-form" onSubmit={(e) => { e.preventDefault(); login('credentials', { email, password }); }}>
         <Field label="Email" htmlFor="email"><input id="email" type="email" autoComplete="email" required className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password" htmlFor="password"><input id="password" type="password" autoComplete="current-password" required className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="Password" htmlFor="password"><PasswordInput id="password" autoComplete="current-password" required value={password} onChange={setPassword} /></Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <button type="submit" disabled={busy} className="acct-btn acct-btn-primary">{busy ? 'Logging in…' : 'Log in'}</button>
       </form>

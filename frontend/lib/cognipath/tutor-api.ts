@@ -30,9 +30,16 @@ export interface TopicStatus {
   next_review?: string | null; // strong topics only: when a refresh quiz is due
 }
 
+export interface ForumLink {
+  title: string;
+  url: string | null;
+  reason: string;
+}
+
 export interface TutorReport {
   proposals: { proposal_id: string }[];
   progress: ProgressReport;
+  forums: ForumLink[];
   topics: TopicStatus[];
 }
 
@@ -109,8 +116,8 @@ export const tutorApi = {
   upcomingCourses: (c: TutorContext) => call<UpcomingCourse[]>(`/tutor/${enc(c.userId)}/courses?today=${c.today}`),
   sendToPlanner: (c: TutorContext) =>
     call<{ stored: number; withdrawn: string[] }>(`/tutor/${enc(c.userId)}/proposals?${window_(c)}`, { method: 'POST' }),
-  newQuiz: (c: TutorContext, topicId: string) =>
-    call<QuizView>(`/tutor/${enc(c.userId)}/quizzes`, { method: 'POST', body: JSON.stringify({ topic_id: topicId }) }),
+  newQuiz: (c: TutorContext, topicId: string, questions = 5) =>
+    call<QuizView>(`/tutor/${enc(c.userId)}/quizzes`, { method: 'POST', body: JSON.stringify({ topic_id: topicId, questions }) }),
   submitAnswers: (c: TutorContext, quizId: string, answers: number[]) =>
     call<QuizResult>(`/tutor/${enc(c.userId)}/quizzes/${enc(quizId)}/answers?today=${c.today}`, {
       method: 'POST',

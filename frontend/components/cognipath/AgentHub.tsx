@@ -17,8 +17,8 @@ export default function AgentHub() {
         <Link key={href} href={href} style={{ color: '#0f172a' }} className={`group flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-900/5 transition hover:shadow-sm ${ring}`}>
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${tint}`}><Icon className="h-5 w-5" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">{name}</span>
-            <span className="block truncate text-xs text-slate-500">{text}</span>
+            <span className="[display:block] text-sm font-semibold">{name}</span>
+<span className="[display:block] truncate text-xs text-slate-500">{text}</span>
           </span>
           <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5" />
         </Link>

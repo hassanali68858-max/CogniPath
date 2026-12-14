@@ -9,10 +9,10 @@ import { useStatus } from '@/components/StatusProvider';
 import { useToast } from '@/components/Toast';
 import { DEFAULT_USER, useUser } from '@/components/UserProvider';
 import { ApiError, api } from '@/lib/api';
-import type { ActivityProposal, Decision, Plan } from '@/lib/types';
+import type { ActivityProposal, Decision, Goal, GoalClass, Plan } from '@/lib/types';
 import { liveVersions, toCommitments, toVersion } from './planner-adapter';
 
-export type Busy = null | 'run' | 'decide' | 'replan';
+export type Busy = null | 'run' | 'decide' | 'replan' | 'steer';
 
 function thisMonday(): string {
   const d = new Date();
@@ -111,6 +111,24 @@ export function usePlanner() {
       toast('success', 'Re-planned', result[0].changes?.summary ?? '');
     });
 
+  /** NIMBUS steering: improve some goals, keep some, let others give a little. Returns a message if it cannot be done. */
+  const steer = (classes: Partial<Record<Goal, GoalClass>>, limits: Partial<Record<Goal, number>>) =>
+    act('steer', async () => {
+      if (!active) return;
+      let result: Plan;
+      try {
+        result = await api.steer(active.id, { classes, limits });
+      } catch (e) {
+        // 422 = the wish itself cannot be met; that is an answer, not an error
+        if (e instanceof ApiError && e.status === 422) return toast('info', 'Not possible with those rules', e.message);
+        throw e;
+      }
+      setPlans((ps) => [...(ps ?? []).filter((p) => p.plan_id !== result.plan_id), result]);
+      setPlanId(result.plan_id);
+      if (result.message) toast('info', 'No better plan under those rules', result.message);
+      else toast('success', 'New version ready', result.tradeoff?.summary ?? 'Compare it with the other versions.');
+    });
+
   /** First plan for this student (needs a profile and proposals; the Start page can load the demo ones). */
   const makePlan = () =>
     act('run', async () => {
@@ -134,6 +152,8 @@ export function usePlanner() {
     readOnly,
     busy,
     select: setPlanId,
+    activePlan: (plans ?? []).find((pl) => pl.plan_id === active?.id) ?? null,
+    steer,
     decide,
     replan,
     makePlan,
