@@ -47,7 +47,9 @@ def extract_profile(cv_text):
           (e.g. a certificate "PRINCE2 Foundation" gives the skill "PRINCE2"),
 "certificates": list of certificates,
 "education": list of degrees,
+"highest_degree": "bachelor", "master" or "doctoral" (highest degree finished or in progress), or null,
 "experience": list of job titles,
+"experience_years": total years of work experience as a number (0 if none),
 "languages": list of spoken languages.
 Do not include personal contact details. Return JSON only, nothing else.
 

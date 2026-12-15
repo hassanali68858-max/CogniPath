@@ -75,9 +75,16 @@ def upload_cv(user_id: str, file: UploadFile = File(...)):  # noqa: B008 (normal
     text = read_pdf_text(cv_path)
     if not text:
         raise HTTPException(status_code=400, detail="Could not read any text from this PDF.")
-    skills = clean_skills(extract_profile(text).get("skills", []))
-    skills = fix_skill_names(skills)
-    save_cv(user_id, cv_path, text, skills)
+        profile = extract_profile(text)
+    skills = fix_skill_names(clean_skills(profile.get("skills", [])))
+    # Years of experience and highest degree are used in the match score (matcher.py)
+    try:
+        years = max(0.0, float(profile.get("experience_years") or 0))
+    except (TypeError, ValueError):
+        years = None
+    degree = str(profile.get("highest_degree") or "").strip().lower()
+    degree = degree if degree in ("bachelor", "master", "doctoral") else None
+    save_cv(user_id, cv_path, text, skills, years, degree)
     return {"status": "saved", "user_id": user_id, "skills": skills}
 
 

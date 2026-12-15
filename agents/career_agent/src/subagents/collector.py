@@ -48,22 +48,26 @@ def filter_title_or_skills(postings, title, user_skills):
             result.append(p)
     return result
 
-
 def matches_any(value, wanted):
     # Unknown value -> keep the posting
     return wanted == "any" or value is None or value in wanted
 
 
 def filter_location(postings, profile):
+    # Country codes in upper case, so "fi" typed in the form also matches "FI"
+    countries = profile["countries"]
+    if countries != "any":
+        countries = [c.upper() for c in countries]
     result = []
     for p in postings:
+        # work_mode and country come from classifier.py (None = the ad does not say)
         work_mode = p.get("work_mode")
         if not matches_any(work_mode, profile["work_mode"]):
             continue
         if work_mode == "remote":
             result.append(p)
             continue
-        if not matches_any(p.get("country"), profile["countries"]):
+        if not matches_any(p.get("country"), countries):
             continue
         city = p.get("city")
         if profile["city"] and city and city.lower() != profile["city"].lower():
@@ -72,16 +76,11 @@ def filter_location(postings, profile):
     return result
 
 
-# Internship-like choices; everything else counts as a normal job
-INTERN_TYPES = {"internship", "thesis"}
-
-
 def filter_opportunity_type(postings, profile):
+    """Keep postings whose job type (from classifier.py) is one of the user's choices.
+    A posting with an unknown job type is kept."""
     wanted = profile["opportunity_type"]
-    # Filter only if the user chose ONLY internship/thesis; otherwise keep all
-    if wanted == "any" or not set(wanted) <= INTERN_TYPES:
-        return postings
-    return [p for p in postings if p.get("type") in (None, "internship")]
+    return [p for p in postings if matches_any(p.get("job_type"), wanted)]
 
 
 if __name__ == "__main__":

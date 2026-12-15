@@ -6,7 +6,8 @@ SRC_DIR = Path(__file__).resolve().parent
 SUBAGENTS_DIR = SRC_DIR / "subagents"
 
 # Intake: bring new postings into the database first (same for every user)
-INTAKE = ["gmail_fetch.py", "job_emails.py"]
+# classifier: country, work mode, job type, degree and experience of each NEW posting (once)
+INTAKE = ["gmail_fetch.py", "job_emails.py", "classifier.py"]
 # Per-user steps
 # enricher: apply deadline + one-sentence summary for the matched jobs
 STEPS = ["collector.py", "extractor.py", "matcher.py", "enricher.py", "advisor.py"]

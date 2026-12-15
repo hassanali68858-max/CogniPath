@@ -84,15 +84,24 @@ def cache_set(key, data):
             "ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data"
         ), {"key": key, "data": json.dumps(data)})
 
-def save_cv(user_id, file_path, cv_text, skills):
-    """Store a CV (path, extracted text and skills) for a user."""
+def ensure_cv_columns():
+    """Add the CV columns that came after the first schema.sql (safe to run again)."""
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE career.cvs ADD COLUMN IF NOT EXISTS experience_years REAL"))
+        conn.execute(text("ALTER TABLE career.cvs ADD COLUMN IF NOT EXISTS highest_degree TEXT"))
+
+
+def save_cv(user_id, file_path, cv_text, skills, experience_years=None, highest_degree=None):
+    """Store a CV (path, extracted text, skills, years of experience, highest degree) for a user."""
     ensure_user(user_id)
+    ensure_cv_columns()
     with engine.begin() as conn:
         conn.execute(text(
-            "INSERT INTO career.cvs (user_id, file_path, extracted_text, skills) "
-            "VALUES (:uid, :path, :text, CAST(:skills AS JSONB))"
+            "INSERT INTO career.cvs "
+            "(user_id, file_path, extracted_text, skills, experience_years, highest_degree) "
+            "VALUES (:uid, :path, :text, CAST(:skills AS JSONB), :years, :degree)"
         ), {"uid": user_id, "path": str(file_path), "text": cv_text,
-            "skills": json.dumps(skills)})
+            "skills": json.dumps(skills), "years": experience_years, "degree": highest_degree})
 
 
 def latest_cv_skills(user_id):
@@ -103,6 +112,19 @@ def latest_cv_skills(user_id):
             "ORDER BY uploaded_at DESC LIMIT 1"
         ), {"uid": user_id}).scalar()
     return skills or []
+
+
+def latest_cv_facts(user_id):
+    """Years of experience and highest degree from the user's most recent CV (None if unknown)."""
+    ensure_cv_columns()
+    with engine.connect() as conn:
+        row = conn.execute(text(
+            "SELECT experience_years, highest_degree FROM career.cvs WHERE user_id = :uid "
+            "ORDER BY uploaded_at DESC LIMIT 1"
+        ), {"uid": user_id}).mappings().first()
+    if row is None:
+        return {"experience_years": None, "highest_degree": None}
+    return dict(row)
 def save_cover_letter(user_id, job_posting_id, letter):
     """Save an approved cover letter; create the application if needed. Returns (application_id, version)."""
     ensure_user(user_id)
