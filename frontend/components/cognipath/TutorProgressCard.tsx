@@ -243,7 +243,7 @@ function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: P
         !consent ? (
           <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
             Personalised suggestions are switched off in your privacy settings, so the Tutor cannot use your current courses.{' '}
-            <Link href="/settings" style={{ color: '#1d4ed8' }} className="font-semibold hover:underline">Open Settings</Link> and turn them on to get quizzes.
+            <Link href="/settings" style={{ color: 'var(--link)' }} className="font-semibold hover:underline">Open Settings</Link> and turn them on to get quizzes.
           </div>
         ) : (
           <CurrentCoursesPicker userId={userId} profile={profile} currentCourses={currentCourses} onSaved={() => { loadProfile(); onProfileChanged(); }} />
@@ -281,7 +281,7 @@ function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: P
           )}
           <p className="mt-3 text-xs text-slate-500">
             Courses you take now: {currentCourses.length ? currentCourses.join(', ') : 'none'} ·{' '}
-            <Link href="/settings" style={{ color: '#1d4ed8' }} className="font-medium hover:underline">change in Settings</Link>
+            <Link href="/settings" style={{ color: 'var(--link)' }} className="font-medium hover:underline">change in Settings</Link>
           </p>
         </>
       )}
@@ -359,7 +359,7 @@ function Forums({ forums }: { forums: ForumLink[] }) {
         {forums.map((f) => (
           <li key={f.title} className="rounded-xl bg-slate-50 px-3 py-2">
             {f.url ? (
-              <a href={f.url} target="_blank" rel="noreferrer" style={{ color: '#1d4ed8' }} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">{f.title}<ExternalLink className="h-3 w-3" /></a>
+              <a href={f.url} target="_blank" rel="noreferrer" style={{ color: 'var(--link)' }} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">{f.title}<ExternalLink className="h-3 w-3" /></a>
             ) : (
               <p className="text-sm font-medium text-slate-800">{f.title}</p>
             )}

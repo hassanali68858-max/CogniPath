@@ -18,7 +18,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const own = OWN_LAYOUT.includes(path);
   return (
-    <div className="cognipath-dashboard min-h-screen bg-[#F6F7F9] text-slate-900">
+    <div className="cognipath-dashboard min-h-screen bg-[var(--bg)] text-slate-900">
       <TopBar />
       {own ? (
         children

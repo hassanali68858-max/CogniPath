@@ -54,7 +54,7 @@ function InfoCard({ title, icon, tone, children }: { title: string; icon: React.
           <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${t.badge}`}>{icon}</span>
           <h3 className="font-display text-base font-semibold text-slate-900">{title}</h3>
         </div>
-        <Link href="/settings" style={{ color: '#64748b' }} className="text-xs font-medium no-underline hover:underline">Edit</Link>
+        <Link href="/settings" style={{ color: 'var(--ink-3)' }} className="text-xs font-medium no-underline hover:underline">Edit</Link>
       </div>
       <div className="flex flex-col gap-6">{children}</div>
     </div>

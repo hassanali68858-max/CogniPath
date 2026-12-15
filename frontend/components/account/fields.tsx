@@ -29,7 +29,7 @@ export function PasswordInput({ id, value, onChange, autoComplete, required }: {
       <input id={id} type={shown ? 'text' : 'password'} autoComplete={autoComplete} required={required} className={inputClass}
         style={{ paddingRight: 44 }} value={value} onChange={(e) => onChange(e.target.value)} />
       <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'}
-        style={{ position: 'absolute', top: '50%', right: 8, transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: 8, color: '#64748b', cursor: 'pointer', padding: 0 }}>
+        style={{ position: 'absolute', top: '50%', right: 8, transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: 8, color: 'var(--ink-3)', cursor: 'pointer', padding: 0 }}>
         {shown ? <EyeOff size={18} /> : <Eye size={18} />}
       </button>
     </div>

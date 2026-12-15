@@ -20,7 +20,7 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-40 bg-white/90 ring-1 ring-slate-900/5 backdrop-blur">
       <div className="mx-auto flex max-w-375 flex-wrap items-center justify-between gap-x-6 gap-y-2 px-3 py-3 sm:px-6 sm:py-4">
-        <Link href="/cognipath" style={{ color: "#0f172a" }} className="flex items-center gap-2.5 no-underline">
+        <Link href="/cognipath" style={{ color: "var(--ink)" }} className="flex items-center gap-2.5 no-underline">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
             <Route className="h-5 w-5" />
           </span>
@@ -35,7 +35,7 @@ export function TopBar() {
                 key={l.href}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                style={{ color: active ? "#ffffff" : "#334155" }}
+                style={{ color: active ? "#ffffff" : "var(--ink-2)" }}
                 className={`inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium no-underline sm:flex-none sm:px-5 sm:py-2.5 sm:text-base ${
                   active ? "bg-slate-900" : "hover:bg-slate-100"
                 }`}

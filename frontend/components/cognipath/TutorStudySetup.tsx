@@ -148,7 +148,7 @@ function ProfileSummary({ profile }: { profile: StudentProfile | null }) {
     <div className="rounded-2xl bg-blue-50/60 p-4 ring-1 ring-blue-900/10">
       <div className="flex items-center justify-between gap-3">
         <p className="font-semibold text-slate-900">Already known from your profile</p>
-        <Link href="/settings" style={{ color: '#1d4ed8' }} className="inline-flex items-center gap-1 text-xs font-medium hover:underline"><Settings2 className="h-3.5 w-3.5" />Change in Settings</Link>
+        <Link href="/settings" style={{ color: 'var(--link)' }} className="inline-flex items-center gap-1 text-xs font-medium hover:underline"><Settings2 className="h-3.5 w-3.5" />Change in Settings</Link>
       </div>
       {!profile ? (
         <p className="mt-2 text-xs text-slate-500">Loading your profile…</p>
