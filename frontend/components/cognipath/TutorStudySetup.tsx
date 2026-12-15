@@ -1,0 +1,205 @@
+'use client';
+
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import Link from 'next/link';
+import { CalendarDays, GraduationCap, Loader2, Search, Settings2 } from 'lucide-react';
+import { api } from '@/lib/api';
+import { tutorApi, type CatalogOptions, type StudySetup } from '@/lib/cognipath/tutor-api';
+import type { StudentProfile } from '@/lib/types';
+
+type Props = { userId: string; onSaved: () => void; onCancel?: () => void };
+
+const input = 'mt-1.5 [display:block] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100';
+
+/** The three steps a student goes through once: programme and start, finished courses, planned courses. */
+export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
+  const [options, setOptions] = useState<CatalogOptions | null>(null);
+  const [setup, setSetup] = useState<StudySetup | null>(null);
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([tutorApi.catalogOptions(), tutorApi.studies(userId)]).then(
+      ([o, s]) => {
+        setOptions(o);
+        setSetup(s ?? { programme_id: o.programmes[0]?.id ?? '', study_start: '', completed: [], planned: [] });
+      },
+      (e: Error) => setError(e.message),
+    );
+    api.getStudentProfile(userId).then(setProfile, () => setProfile(null));
+  }, [userId]);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!setup) return;
+    setError(null);
+    const grad = profile?.studies.expected_graduation; // "YYYY-MM" from Settings
+    if (grad && setup.study_start.slice(0, 7) >= grad) {
+      setError(`Your study start (${setup.study_start}) is not before your expected graduation (${grad}). Choose an earlier study start, or change your graduation date in Settings.`);
+      return;
+    }
+    setBusy(true);
+    try {
+      await tutorApi.saveStudies(userId, setup);
+      onSaved();
+    } catch (err) {
+      const msg = (err as Error).message;
+      setError(/after study_start/.test(msg)
+        ? 'Your expected graduation must be after your study start. Check both dates (graduation is in Settings).'
+        : msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const completed = useMemo(() => new Set((setup?.completed ?? []).map((c) => c.code)), [setup]);
+  const planned = useMemo(() => new Set(setup?.planned ?? []), [setup]);
+  const credits = useMemo(
+    () => (options?.courses ?? []).filter((c) => completed.has(c.code)).reduce((sum, c) => sum + c.credits, 0),
+    [options, completed],
+  );
+
+  if (!options || !setup) {
+    return error
+      ? <p role="alert" className="mt-4 text-sm text-red-800">Could not load the study setup: {error}</p>
+      : <Loader2 className="mx-auto mt-8 h-6 w-6 animate-spin text-blue-500" aria-label="Loading the study setup" />;
+  }
+
+  const toggleCompleted = (code: string) =>
+    setSetup({
+      ...setup,
+      completed: completed.has(code) ? setup.completed.filter((c) => c.code !== code) : [...setup.completed, { code }],
+      planned: setup.planned.filter((p) => p !== code),
+    });
+  const togglePlanned = (code: string) =>
+    setSetup({ ...setup, planned: planned.has(code) ? setup.planned.filter((p) => p !== code) : [...setup.planned, code] });
+
+  const ready = !!setup.programme_id && !!setup.study_start;
+
+  return (
+    <form onSubmit={save} className="mt-4 space-y-5 text-sm" aria-label="Set up your studies">
+      <p className="text-slate-600">
+        Three quick steps, once. The Tutor uses them to check your pace, find your next courses and plan study time.
+      </p>
+
+      <ProfileSummary profile={profile} />
+
+      <Step n={1} title="Your programme" hint="Which degree you are studying and when you started.">
+        <label htmlFor="tutor-programme" className="[display:block] font-medium text-slate-800">Degree programme</label>
+        <select id="tutor-programme" required value={setup.programme_id} onChange={(e) => setSetup({ ...setup, programme_id: e.target.value })} className={input}>
+          {options.programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <label htmlFor="tutor-start" className="[display:block] mt-4 font-medium text-slate-800">Study start</label>
+        <input id="tutor-start" type="date" required value={setup.study_start} onChange={(e) => setSetup({ ...setup, study_start: e.target.value })} className={input} />
+        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />The day you started the programme. It sets the pace you should keep.</p>
+      </Step>
+
+      <Step n={2} title="Courses you have completed" hint="Tick everything you have already passed." badge={`${completed.size} ticked · ${credits} cr`}>
+        <CourseChecklist options={options.courses} checked={completed} onToggle={toggleCompleted} label="Search completed courses" />
+      </Step>
+
+      <Step n={3} title="Courses you plan to take" hint="What you want to study next. Courses you finished are hidden here." badge={`${planned.size} ticked`}>
+        <CourseChecklist options={options.courses.filter((c) => !completed.has(c.code))} checked={planned} onToggle={togglePlanned} label="Search planned courses" />
+      </Step>
+
+      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-800">Could not save: {error}</p>}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+        <p className="text-xs text-slate-500">{ready ? 'You can change all of this later.' : 'Choose a programme and a study start to continue.'}</p>
+        <div className="flex gap-2">
+          {onCancel && (
+            <button type="button" onClick={onCancel} className="rounded-xl border-0 bg-transparent px-3.5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+          )}
+          <button type="submit" disabled={busy || !ready} className="inline-flex items-center gap-2 rounded-xl border-0 bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <GraduationCap className="h-4 w-4" />} Save my studies
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function Step({ n, title, hint, badge, children }: { n: number; title: string; hint: string; badge?: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-900/5">
+      <div className="flex items-start gap-3">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{n}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-slate-900">{title}</h3>
+            {badge && <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">{badge}</span>}
+          </div>
+          <p className="mt-0.5 text-xs text-slate-500">{hint}</p>
+          <div className="mt-3">{children}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** What the Tutor already knows from the shared profile, so the student sees it and can change it in Settings. */
+function ProfileSummary({ profile }: { profile: StudentProfile | null }) {
+  const courses = profile?.studies.current_courses ?? [];
+  const langs = profile?.languages ?? [];
+  const interests = profile?.interests ?? [];
+  const grad = profile?.studies.expected_graduation;
+  return (
+    <div className="rounded-2xl bg-blue-50/60 p-4 ring-1 ring-blue-900/10">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold text-slate-900">Already known from your profile</p>
+        <Link href="/settings" style={{ color: '#1d4ed8' }} className="inline-flex items-center gap-1 text-xs font-medium hover:underline"><Settings2 className="h-3.5 w-3.5" />Change in Settings</Link>
+      </div>
+      {!profile ? (
+        <p className="mt-2 text-xs text-slate-500">Loading your profile…</p>
+      ) : (
+        <dl className="mt-2 space-y-1.5 text-xs text-slate-700">
+          <Row label="Expected graduation" value={grad || 'not set'} />
+          <Row label="Languages" value={langs.length ? langs.join(', ') : 'not set'} />
+          <Row label="Interests" value={interests.length ? interests.join(', ') : 'not set'} />
+          <Row label="Current courses" value={courses.length ? courses.join(', ') : 'none added yet'} />
+        </dl>
+      )}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-2">
+      <dt className="w-36 shrink-0 text-slate-500">{label}</dt>
+      <dd className="min-w-0 flex-1 font-medium text-slate-800">{value}</dd>
+    </div>
+  );
+}
+
+type ChecklistProps = { options: CatalogOptions['courses']; checked: Set<string>; onToggle: (code: string) => void; label: string };
+
+function CourseChecklist({ options, checked, onToggle, label }: ChecklistProps) {
+  const [query, setQuery] = useState('');
+  const shown = options.filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <div>
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or code" aria-label={label}
+          className="[display:block] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+      </div>
+      <ul className="mt-2 max-h-52 list-none space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5">
+        {shown.length === 0 && <li className="px-2 py-3 text-center text-xs text-slate-500">{options.length === 0 ? 'No courses to choose from.' : 'No course matches your search.'}</li>}
+        {shown.map((c) => {
+          const on = checked.has(c.code);
+          return (
+            <li key={c.code}>
+              <label className={`flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-slate-700 hover:bg-slate-50 ${on ? 'bg-blue-50' : ''}`}>
+                <input type="checkbox" checked={on} onChange={() => onToggle(c.code)} className="h-4 w-4 accent-blue-600" />
+                <span className="min-w-0 flex-1">{c.label}</span>
+                <span className="shrink-0 text-xs text-slate-500">{c.credits} cr</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

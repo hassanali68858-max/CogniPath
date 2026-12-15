@@ -1,7 +1,7 @@
 // Small client for the CogniPath backend. All calls go to /api/..., which
 // next.config.ts forwards to the FastAPI server.
 
-import type { ActivityProposal, Decision, Plan, PlannerProfile, Preference, ProposalStatus, StudentProfile } from "./types";
+import type { ActivityProposal, Decision, Plan, PlannerProfile, Preference, ProposalStatus, ScheduledActivity, StudentProfile } from "./types";
 
 export class ApiError extends Error {
   constructor(
@@ -80,5 +80,6 @@ export const api = {
       method: "POST",
       body: json({ not_before: notBefore || null, modes: modes?.length ? modes : null }),
     }),
+  schedule: (userId: string) => call<ScheduledActivity[]>(`/planner/users/${enc(userId)}/schedule`),
   icsUrl: (planId: string) => `/api/planner/plans/${enc(planId)}/ics`,
 };

@@ -55,5 +55,5 @@ Need another field? Open a small contracts PR (see `shared/contracts/README.md`)
 
 - Routes that use a plan id, not a user id (`/planner/plans/{plan_id}/...`, `/planner/runs/{run_id}`) cannot be checked by the gateway. The Planner should compare `X-User-Id` with the plan's `user_id`.
 - No email check, password reset or rate limit on sign-up and login.
-- The Tutor Agent only knows seeded students. A real student's Tutor card shows an error until the agent reads the shared profile.
+- The Tutor Agent reads the shared profile, but a signed-up student still enters their programme and completed courses in the Tutor card's study setup, because Sisu's student data needs JYU integration access.
 - No agent reads the shared profile yet.

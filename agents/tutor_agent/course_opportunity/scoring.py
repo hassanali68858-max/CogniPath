@@ -24,7 +24,7 @@ def study_value(score: float) -> float:
 
 
 def interest_reason(matched: list[str]) -> str:
-    return "matches your interest in " + join_clauses([_tag_label(t) for t in matched])
+    return "matches your interest in " + join_clauses([tag_label(t) for t in matched])
 
 
 def join_clauses(parts: list[str]) -> str:
@@ -37,6 +37,6 @@ def as_sentence(parts: list[str]) -> str:
     return text[:1].upper() + text[1:] + "."
 
 
-def _tag_label(tag: str) -> str:
+def tag_label(tag: str) -> str:
     """'knowledge-graphs' -> 'knowledge graphs', 'ai' -> 'AI'."""
     return " ".join(word.upper() if len(word) <= 2 else word for word in tag.split("-"))

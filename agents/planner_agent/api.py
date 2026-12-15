@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import date, datetime
-from typing import Annotated, Optional
+from typing import Annotated, Callable, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
@@ -22,6 +22,8 @@ from pydantic import BaseModel, Field
 
 from shared.contracts import ActivityProposal, ItemDecision, Plan, PlannerProfile, PlanStatus, Preference, ProposalBatch
 
+from . import clock as planner_clock
+from .clock import is_expired
 from .io import to_ics
 from .planner import MODES, PlanningError, make_plans, nimbus, replan
 from .store import PlannerStore, ProposalStatus
@@ -32,7 +34,7 @@ class RunRequest(BaseModel):
 
     user_id: Optional[str] = None
     profile: Optional[PlannerProfile] = None
-    horizon_start: date
+    horizon_start: date = Field(..., description="First day; a day in the past starts the plan today instead")
     days: int = Field(14, ge=1, le=28)
     modes: list[str] = Field(default_factory=lambda: list(MODES))
 
@@ -73,7 +75,9 @@ def get_store(request: Request) -> PlannerStore:
 Store = Annotated[PlannerStore, Depends(get_store)]
 
 
-def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
+def create_app(store: Optional[PlannerStore] = None, clock: Callable[[], datetime] = planner_clock.now) -> FastAPI:
+    """``clock`` gives "now" (local Helsinki time); tests pass a fixed one."""
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         if getattr(app.state, "store", None) is None:
@@ -82,6 +86,7 @@ def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
 
     app = FastAPI(title="CogniPath Planner", version="0.3.0", lifespan=lifespan)
     app.state.store = store
+    app.state.clock = clock
 
     def load_plan(plan_id: str, store: PlannerStore) -> Plan:
         plan = store.get_plan(plan_id)
@@ -114,17 +119,28 @@ def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
         return profile
 
     # ---- proposals (agents push here)
+    def store_fresh(proposals: list[ActivityProposal], store: PlannerStore) -> dict:
+        """Store proposals that can still be done; report the ones whose time has already passed."""
+        now = clock()
+        expired = [p.proposal_id for p in proposals if is_expired(p, now)]
+        fresh = [p for p in proposals if p.proposal_id not in expired]
+        return {"stored": store.upsert_proposals(fresh), "expired": expired}
+
     @app.post("/proposals", status_code=201)
     def add_proposals(proposals: list[ActivityProposal], store: Store) -> dict:
-        return {"stored": store.upsert_proposals(proposals)}
+        """Store proposals. Ones already over (event ended, deadline passed) are skipped and listed in "expired"."""
+        return store_fresh(proposals, store)
 
     @app.post("/proposals/batch", status_code=201)
     def add_batch(batch: ProposalBatch, store: Store) -> dict:
-        """Store one agent run (the shared ProposalBatch format, e.g. the Career Agent's career_plan.json)."""
+        """Store one agent run (the shared ProposalBatch format, e.g. the Career Agent's career_plan.json).
+
+        Proposals already over are skipped and listed in "expired".
+        """
         wrong = [p.proposal_id for p in batch.proposals if p.user_id != batch.user_id]
         if wrong:
             raise HTTPException(422, f"proposals for another user than the batch: {wrong}")
-        return {"stored": store.upsert_proposals(batch.proposals), "source_agent": batch.source_agent.value}
+        return {**store_fresh(batch.proposals, store), "source_agent": batch.source_agent.value}
 
     @app.get("/proposals")
     def list_proposals(
@@ -132,6 +148,8 @@ def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
         user_id: Optional[str] = None,
         status: ProposalStatus = ProposalStatus.ACTIVE,
     ) -> list[ActivityProposal]:
+        """Proposals by status. Active proposals whose time has passed become "expired" first."""
+        store.expire_proposals(clock(), user_id)
         return store.list_proposals(user_id, statuses=[status])
 
     @app.post("/proposals/{user_id}/{proposal_id}/withdraw")
@@ -154,8 +172,12 @@ def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
                 raise HTTPException(404, "no stored profile for this user; send a profile")
         else:
             raise HTTPException(422, "send a profile or a user_id")
+        # a plan never starts in the past, and nothing is placed before now
+        now = clock()
+        store.expire_proposals(now, profile.user_id)
         proposals = store.list_proposals(profile.user_id)
-        plans = make_plans(proposals, profile, req.horizon_start, req.days, modes=req.modes)
+        horizon_start = max(req.horizon_start, now.date())
+        plans = make_plans(proposals, profile, horizon_start, req.days, modes=req.modes, not_before=now)
         store.save_plans(plans)
         return plans
 
@@ -222,9 +244,11 @@ def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
         profile = store.get_profile(base.user_id)
         if profile is None:
             raise HTTPException(404, "no stored profile for this user")
+        now = clock()
+        store.expire_proposals(now, base.user_id)
         try:
             plans = replan(
-                base, store.list_proposals(base.user_id), profile, not_before=req.not_before, modes=req.modes
+                base, store.list_proposals(base.user_id), profile, not_before=req.not_before or now, modes=req.modes
             )
         except PlanningError as e:
             raise HTTPException(422, str(e)) from e
@@ -259,8 +283,10 @@ def create_app(store: Optional[PlannerStore] = None) -> FastAPI:
         if profile is None:
             raise HTTPException(404, "no stored profile for this user")
         pref = Preference(classes=req.classes, limits=req.limits)
+        now = clock()
+        store.expire_proposals(now, base.user_id)
         try:
-            plan = nimbus(base, store.list_proposals(base.user_id), profile, pref, not_before=req.not_before)
+            plan = nimbus(base, store.list_proposals(base.user_id), profile, pref, not_before=req.not_before or now)
         except PlanningError as e:
             raise HTTPException(422, str(e)) from e
         store.save_plans([plan])

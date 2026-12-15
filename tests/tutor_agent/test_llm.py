@@ -6,7 +6,9 @@ import httpx
 import pytest
 
 from agents.tutor_agent.quiz import (
-    OllamaQuestionGenerator,
+    LLMQuestionGenerator,
+    OllamaChat,
+    OpenAIChat,
     TemplateQuestionGenerator,
     build_quiz,
     generator_from_env,
@@ -63,17 +65,52 @@ def test_unreadable_model_output_uses_the_fallback(catalog):
     assert len(build_quiz("rdf", catalog, _generator(garbage), 3).questions) == 3
 
 
+def test_questions_with_duplicate_options_are_dropped(catalog):
+    duplicate = {
+        "prompt": "Duplicate",
+        "options": ["Graphs of triples", "graphs of triples ", "Tables"],
+        "answer_index": 0,
+    }
+    quiz = build_quiz("rdf", catalog, _generator(_model([duplicate, GOOD])), 2)
+
+    assert "Duplicate" not in [q.prompt for q in quiz.questions]
+
+
+def test_an_openai_compatible_api_writes_and_checks_the_questions(catalog):
+    seen = []
+
+    def openai_api(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.path, request.headers["authorization"]))
+        body = json.loads(request.content)
+        reply = _reply(body["messages"], wants_answers='"answers"' in body["messages"][0]["content"], questions=[GOOD])
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": json.dumps(reply)}}]})
+
+    client = httpx.Client(
+        base_url="https://llm.test/v1", headers={"Authorization": "Bearer k"}, transport=httpx.MockTransport(openai_api)
+    )
+    generator = LLMQuestionGenerator(OpenAIChat(client, "test-model"), TemplateQuestionGenerator(random.Random(0)))
+
+    quiz = build_quiz("rdf", catalog, generator, 1)
+
+    assert quiz.questions[0].prompt == GOOD["prompt"]
+    assert seen == [("/v1/chat/completions", "Bearer k")] * 2
+
+
 def test_the_generator_is_chosen_from_the_environment():
     assert isinstance(generator_from_env({}, random.Random()), TemplateQuestionGenerator)
     ollama = {"TUTOR_QUESTION_GENERATOR": "ollama"}
-    assert isinstance(generator_from_env(ollama, random.Random()), OllamaQuestionGenerator)
+    assert isinstance(generator_from_env(ollama, random.Random()), LLMQuestionGenerator)
+    hosted = {"TUTOR_QUESTION_GENERATOR": "openai", "TUTOR_LLM_API_KEY": "k"}
+    assert isinstance(generator_from_env(hosted, random.Random()), LLMQuestionGenerator)
+    with pytest.raises(ValueError, match="TUTOR_LLM_API_KEY"):
+        generator_from_env({"TUTOR_QUESTION_GENERATOR": "openai"}, random.Random())
     with pytest.raises(ValueError, match="TUTOR_QUESTION_GENERATOR"):
         generator_from_env({"TUTOR_QUESTION_GENERATOR": "gpt"}, random.Random())
 
 
-def _generator(handler) -> OllamaQuestionGenerator:
+def _generator(handler) -> LLMQuestionGenerator:
     client = httpx.Client(base_url="http://ollama.test", transport=httpx.MockTransport(handler))
-    return OllamaQuestionGenerator(client, "test-model", TemplateQuestionGenerator(random.Random(0)))
+    return LLMQuestionGenerator(OllamaChat(client, "test-model"), TemplateQuestionGenerator(random.Random(0)))
 
 
 def _model(questions: list[dict]):
@@ -81,13 +118,14 @@ def _model(questions: list[dict]):
 
     def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        if "answers" in body["format"]["properties"]:
-            reply = {"answers": _true_answers(body["messages"][-1]["content"])}
-        else:
-            reply = {"questions": questions}
+        reply = _reply(body["messages"], wants_answers="answers" in body["format"]["properties"], questions=questions)
         return httpx.Response(200, json={"message": {"role": "assistant", "content": json.dumps(reply)}})
 
     return handler
+
+
+def _reply(messages: list[dict], wants_answers: bool, questions: list[dict]) -> dict:
+    return {"answers": _true_answers(messages[-1]["content"])} if wants_answers else {"questions": questions}
 
 
 def _true_answers(check_prompt: str) -> list[int]:

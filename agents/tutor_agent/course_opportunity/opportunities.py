@@ -9,6 +9,7 @@ from shared.contracts import ActivityProposal, ActivityType, ObjectiveValue, Ses
 from ..catalog import Catalog, Opportunity, OpportunityKind, TutorContext
 from ..proposal_helpers import window_until
 from ..student import StudentProfile
+from .decisions import interest_match, muted_kinds
 from .models import ForumLink
 from .progress import module_progress, needed_courses
 from .scoring import (
@@ -41,13 +42,13 @@ def recommend_opportunities(profile: StudentProfile, context: TutorContext) -> l
     programme = catalog.programme(profile.programme_id)
     gaps = {m.module_id: m for m in module_progress(profile, programme, catalog) if m.missing_credits > 0}
     needed = needed_courses(profile, programme)
+    skipped_kinds = {OpportunityKind.FORUM, *muted_kinds(profile, catalog)}
 
     scored = []
     for opp in catalog.opportunities:
-        if opp.kind == OpportunityKind.FORUM or not _is_feasible(opp, profile, context, needed):
+        if opp.kind in skipped_kinds or not _is_feasible(opp, profile, context, needed):
             continue
-        fit, matched = interest_fit(opp.tags, profile.interests)
-        reasons = [interest_reason(matched)] if matched else []
+        fit, reasons = interest_match(opp.tags, profile, catalog)
         degree = 0.0
         if opp.credits and opp.credit_module_id in gaps:
             gap = gaps[opp.credit_module_id]

@@ -16,7 +16,8 @@ report, the mastery of each current topic and the forum links for the frontend.
 
 | Path | What |
 | --- | --- |
-| `student.py` | `StudentProfile`; each field is marked "Sisu", "student" or "CogniPath" |
+| `student.py` | `StudentProfile`; each field is marked "Sisu", "student", "CogniPath" or "Planner" |
+| `studies.py` | The study setup a signed-up student enters, combined with the shared profile |
 | `catalog.py` | Degree rules, courses, opportunities, topic graph, `TutorContext` |
 | `seed.py` | Loads [`data/seed/tutor/`](../../data/seed/tutor/) |
 | `sisu.py` | Live course data from JYU Sisu (public Kori API) for the linked seed courses |
@@ -25,15 +26,17 @@ report, the mastery of each current topic and the forum links for the frontend.
 | `course_opportunity/courses.py` | "Register for course X" proposals |
 | `course_opportunity/opportunities.py` | School and Erasmus application proposals, forum links |
 | `course_opportunity/scoring.py` | Shared scoring rules and the 0–1 value rubric |
+| `course_opportunity/decisions.py` | What the agent learns from accept and reject decisions in the Planner |
 | `quiz/mastery.py` | Mastery per topic from the quiz history |
 | `quiz/selection.py` | Which topics to quiz next |
 | `quiz/spacing.py` | When a strong topic is due for a refresh quiz (spaced repetition) |
 | `quiz/proposals.py` | Review and quiz proposals, with `depends_on` |
 | `quiz/generator.py` | `QuestionGenerator` protocol and the template generator (no LLM) |
-| `quiz/llm.py` | Ollama (local LLM) question generator, with the template generator as fallback |
+| `quiz/llm.py` | LLM question generator (Ollama or an OpenAI-compatible API), with the template generator as fallback |
 | `quiz/attempt.py` | Build a quiz, grade it, record the result |
 | `cli.py` | Command-line demo |
-| `backend/tutor.py` | HTTP routes: report, quizzes, and send proposals to the Planner (see [backend README](../../backend/README.md)) |
+| `backend/tutor.py` | HTTP routes: study setup, report, quizzes, and send proposals to the Planner (see [backend README](../../backend/README.md)) |
+| `backend/tutor_store.py` | Database tables: study setups, quiz attempts, open quizzes |
 | `frontend/app/tutor/` | The Tutor tab: progress, topics and quizzes, suggestions, communities |
 | `tests/tutor_agent/` | Tests, including a run through the Planner |
 
@@ -59,6 +62,8 @@ Course and Opportunity:
   plan, mandatory courses, missing prerequisites, and modules with missing credits.
   Interest fit counts the tags that the course shares with the student's interests.
   Each proposal's `reason` lists the rules that matched.
+- The agent learns from the student's decisions in the Planner. The two rules are in the
+  docstring of [`course_opportunity/decisions.py`](course_opportunity/decisions.py).
 - The status is "at risk" if the student needs more than 60 ECTS per year to graduate
   on the target date. Then the agent proposes an advisor meeting.
 
@@ -89,14 +94,23 @@ python -m agents.planner_agent.cli --proposals tutor_proposals.json \
 python -m agents.tutor_agent.cli quiz --student student001 --topic rdf
 ```
 
-In the app, open the **Tutor** tab (see the [frontend README](../../frontend/README.md)).
-It uses the Planner demo dates. A quiz taken there changes the topic mastery and the
-suggestions. **Send suggestions to the Planner** stores them for planning.
+In the app, the **Study progress** card on the dashboard shows the Tutor (see the
+[frontend README](../../frontend/README.md)). The card and `POST /demo/seed` run the Tutor as of
+the real today, so the Planner never gets a Tutor suggestion whose deadline has passed. A quiz
+taken there changes the topic mastery and the suggestions. **Send to Planner** stores them for planning.
+A signed-up student first fills in **Set up your studies** in the card; **Edit studies** changes it later.
 
 ## LLM questions
 
-By default, quizzes come from the template generator. To let a local
-[Ollama](https://ollama.com) model write them (free, no API key):
+By default, quizzes come from the template generator. To let a hosted model on an
+OpenAI-compatible API write them (default: [Groq](https://console.groq.com), free tier, API key needed):
+
+```bash
+export TUTOR_QUESTION_GENERATOR=openai
+export TUTOR_LLM_API_KEY=...   # from your Groq account; never commit it
+```
+
+Or a local [Ollama](https://ollama.com) model (free, no API key):
 
 ```bash
 brew install ollama
@@ -108,9 +122,9 @@ export TUTOR_QUESTION_GENERATOR=ollama
 Then start the backend or the CLI in the same shell. The settings and their defaults are in
 the docstring of [`quiz/llm.py`](quiz/llm.py). The model only sees the topic name and facts.
 Questions that fail validation are dropped. A second call answers each question again,
-and questions where the two answers differ are dropped. If Ollama is down or too few
-questions pass, the template generator fills the quiz. With `llama3.2` (3B), some wrong
-answer keys still pass the check, so the template generator stays the default.
+and questions where the two answers differ are dropped. If the model cannot be reached or too
+few questions pass, the template generator fills the quiz. With `llama3.2` (3B), some wrong
+answer keys still pass the check; the larger hosted model makes fewer such mistakes.
 
 ## Sisu course data
 
@@ -129,12 +143,11 @@ completely, so a course without published teaching in Sisu gets no registration 
 Only Sisu's public course API (Kori) is used. It needs no login and holds no personal data.
 A student's completed courses, enrolments and study plan are in Sisu's Ori and Osuva APIs,
 which answer `401` without a JYU login. Reading them needs integration credentials from JYU,
-so students still come from the seed files.
+so a signed-up student enters these fields in the study setup ([`studies.py`](studies.py)).
 
 ## Next steps
 
 - [ ] Ask JYU for Sisu integration credentials, then load the `StudentProfile` fields marked "Sisu" from Ori and Osuva
-- [ ] Store quiz results in a database (the backend keeps them in memory until it restarts; the CLI does not save them)
 - [ ] Quizzes from the student's own notes and slides
 - [ ] Real opportunity sources (Erasmus partner lists, summer school listings, forums)
 - [ ] Wrap `propose` as a node when the team adds orchestration (LangGraph)

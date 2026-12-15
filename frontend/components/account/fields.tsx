@@ -4,7 +4,7 @@
 // the settings page shows them all on one page.
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Eye, EyeOff, X } from 'lucide-react';
 
 
 import { cn } from '@/lib/cognipath/theme';
@@ -17,6 +17,21 @@ export function Field({ label, hint, htmlFor, children }: { label: string; hint?
       <label htmlFor={htmlFor} className="acct-label">{label}</label>
       {children}
       {hint && <p className="acct-hint">{hint}</p>}
+    </div>
+  );
+}
+
+/** Password box with an eye button that shows or hides what you typed. */
+export function PasswordInput({ id, value, onChange, autoComplete, required }: { id: string; value: string; onChange: (v: string) => void; autoComplete: 'current-password' | 'new-password'; required?: boolean }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div style={{ position: 'relative' }}>
+      <input id={id} type={shown ? 'text' : 'password'} autoComplete={autoComplete} required={required} className={inputClass}
+        style={{ paddingRight: 44 }} value={value} onChange={(e) => onChange(e.target.value)} />
+      <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'}
+        style={{ position: 'absolute', top: '50%', right: 8, transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: 8, color: '#64748b', cursor: 'pointer', padding: 0 }}>
+        {shown ? <EyeOff size={18} /> : <Eye size={18} />}
+      </button>
     </div>
   );
 }
