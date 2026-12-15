@@ -52,8 +52,10 @@ def known_urls():
         return {r.url for r in rows}
 
 def save_matches(user_id, matches):
-    """Save match results (score + missing skills) for one user."""
+    """Save match results (score + missing skills) for one user.
+    A new run replaces the old matches, so jobs that no longer fit the preferences disappear."""
     with engine.begin() as conn:
+        conn.execute(text("DELETE FROM career.matches WHERE user_id = :uid"), {"uid": user_id})
         for m in matches:
             # Find the posting id by its title
             posting_id = conn.execute(text(
