@@ -8,9 +8,9 @@ from rdflib import Graph, Namespace
 
 logging.getLogger("rdflib").setLevel(logging.ERROR)  # hide harmless URI warnings
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/, for db.py
-from db import latest_cv_facts, latest_cv_skills, load_postings, load_user_profile, save_matches  # noqa: E402
+from db import latest_cv_skills, load_postings, load_user_profile, save_matches  # noqa: E402
 from esco import skills_to_uris  # noqa: E402
-from profile_client import fetch_shared_profile  # noqa: E402
+from profile_client import DEGREE_RANK, student_facts  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CAREER = Namespace("https://example.org/cognipath/career#")
@@ -39,16 +39,6 @@ def short(iri):
 # Weights of the match score parts (decided by elham). Skills always count; degree and
 # experience count only when both the ad and the student give that information.
 WEIGHTS = {"skills": 0.6, "degree": 0.2, "experience": 0.2}
-DEGREE_RANK = {"bachelor": 1, "master": 2, "doctoral": 3}
-
-
-def student_facts(user_id):
-    """Student's degree (shared profile first, then CV) and years of work experience (CV)."""
-    cv = latest_cv_facts(user_id)
-    shared = fetch_shared_profile(user_id) or {}
-    degree = (shared.get("studies") or {}).get("degree_level") or cv["highest_degree"]
-    return {"degree": degree if degree in DEGREE_RANK else None, "years": cv["experience_years"]}
-
 
 def degree_fit(required, have):
     """1 = degree is enough, 0.5 = one level below, 0 = further below, None = cannot tell."""

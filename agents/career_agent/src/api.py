@@ -222,19 +222,40 @@ def tracker_update(user_id: str, app_id: int, body: TrackerUpdate):
         fields["accepted"] = "no"
     update_application(app_id, **fields)
     return {"status": "updated", "application_id": app_id}
+# Readable names of the degree levels, for the "Other gaps" text
+DEGREE_NAME = {"bachelor": "a bachelor's degree", "master": "a master's degree", "doctoral": "a doctoral degree"}
+
+
+def other_gaps(posting, student):
+    """Gaps that are not skills: degree and years of work experience ([] if none)."""
+    from profile_client import DEGREE_RANK
+    gaps = []
+    need, have = posting.get("required_degree"), student["degree"]
+    if need in DEGREE_RANK and (have is None or DEGREE_RANK[have] < DEGREE_RANK[need]):
+        known = f" (you have {DEGREE_NAME[have]})" if have else ""
+        gaps.append(f"Needs {DEGREE_NAME[need]}{known}")
+    years, have_years = posting.get("required_years") or 0, student["years"]
+    if years and (have_years is None or have_years < years):
+        known = f" (you have {have_years:g})" if have_years is not None else ""
+        gaps.append(f"Needs {years:g} years of work experience{known}")
+    return gaps
+
 
 @app.get("/matches/{user_id}")
 def get_matches(user_id: str, limit: int = 3):
     """Return the best job matches in the shape the team frontend card expects."""
     from db import load_recommendations
+    from profile_client import student_facts
 
     def squash(name):
         # "Quality Control" and "QualityControl" both become "qualitycontrol"
         return re.sub(r"[^a-z0-9]", "", name.lower())
 
-    # Deadline of each posting, and the user's tracker status for each job title
-    deadlines = {p["job_posting_id"]: p["deadline"] for p in load_postings()}
+    # Every posting by id (deadline, degree and experience asked), and the user's tracker rows
+    postings = {p["job_posting_id"]: p for p in load_postings()}
     tracked = {r["title"]: r for r in load_tracker(user_id)}
+    # The student's degree and years of experience, for the "Other gaps"
+    student = student_facts(user_id)
 
     result = []
     for job in load_recommendations(user_id)[:limit]:
@@ -243,7 +264,8 @@ def get_matches(user_id: str, limit: int = 3):
         # Readable names (with spaces) come from the job's skill list
         matched = [s for s in skills if squash(s) not in missing_keys]
         missing = [s for s in skills if squash(s) in missing_keys]
-        deadline = deadlines.get(job["job_posting_id"])
+        posting = postings.get(job["job_posting_id"], {})
+        deadline = posting.get("deadline")
         row = tracked.get(job["title"])
         result.append({
             "id": str(job["job_posting_id"]),
@@ -253,6 +275,7 @@ def get_matches(user_id: str, limit: int = 3):
             "match": round(job["score"] * 100),
             "matchedSkills": matched,
             "missingSkills": missing,
+            "otherGaps": other_gaps(posting, student),
             "coverLetter": "",
             "status": row["status"] if row else None,
         })

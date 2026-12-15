@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import requests
+from db import latest_cv_facts
 from dotenv import load_dotenv
 
 # Read settings from agents/career_agent/.env
@@ -55,7 +56,16 @@ def career_defaults(user_id):
         "target_title": roles[0] if roles else "",
         "interests": [],
     }
+# Degree levels in order (the same values as degree_level in the shared profile)
+DEGREE_RANK = {"bachelor": 1, "master": 2, "doctoral": 3}
 
+
+def student_facts(user_id):
+    """Student's degree (shared profile first, then CV) and years of work experience (CV)."""
+    cv = latest_cv_facts(user_id)
+    shared = fetch_shared_profile(user_id) or {}
+    degree = (shared.get("studies") or {}).get("degree_level") or cv["highest_degree"]
+    return {"degree": degree if degree in DEGREE_RANK else None, "years": cv["experience_years"]}
 
 if __name__ == "__main__":
     # Quick test: python profile_client.py <user id>
