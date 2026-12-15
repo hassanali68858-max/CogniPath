@@ -257,16 +257,22 @@ def get_matches(user_id: str, limit: int = 3):
 
 @app.get("/profile/{user_id}")
 def get_profile(user_id: str):
-    """Return the saved job preferences of this user (empty values if none yet)."""
+    """Return the saved job preferences of this user.
+
+    If nothing is saved yet, pre-fill them from the shared student profile
+    (what the student entered at sign-up or in Settings). Saved preferences always win.
+    """
     from db import load_user_profile
     p = load_user_profile(user_id)
     if p is None:
-        return {"countries": [], "job_types": [], "work_mode": "any",
-                "target_title": "", "interests": [], "saved": False}
+        from profile_client import career_defaults
+        defaults = career_defaults(user_id)
+        # True only if the shared profile really gave us something to show
+        prefilled = bool(defaults["countries"] or defaults["job_types"] or defaults["target_title"])
+        return {**defaults, "saved": False, "from_student_profile": prefilled}
     return {"countries": p["countries"] or [], "job_types": p["job_types"] or [],
             "work_mode": p["work_mode"] or "any", "target_title": p["target_title"] or "",
-            "interests": p["interests"] or [], "saved": True}
-
+            "interests": p["interests"] or [], "saved": True, "from_student_profile": False}
 
 @app.get("/jobs/{user_id}")
 def search_jobs(user_id: str, q: str = "", limit: int = 50):

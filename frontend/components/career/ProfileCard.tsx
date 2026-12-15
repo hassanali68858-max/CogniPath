@@ -62,7 +62,14 @@ export function ProfileCard() {
         <Target size={18} className="muted" />
         <div className="grow">
           <h2>Job preferences</h2>
-          <p>What your CV cannot tell the agent. {profile.saved ? "" : "Nothing saved yet."}</p>
+          <p>
+            What your CV cannot tell the agent.{" "}
+            {profile.saved
+              ? ""
+              : profile.from_student_profile
+                ? "Filled in from your student profile. Check it and press Save preferences."
+                : "Nothing saved yet."}
+          </p>
         </div>
       </div>
 
