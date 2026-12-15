@@ -17,7 +17,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/, for esco.p
 from db import load_deadlines, load_user_profile  # noqa: E402
 from esco import esco_relevance, get_occupation, map_to_esco  # noqa: E402
 from event_client import load_events  # noqa: E402
-from tutor_client import course_for_skill, fetch_courses  # noqa: E402
 
 TODAY = date.today()
 HELSINKI = ZoneInfo("Europe/Helsinki")
@@ -172,19 +171,15 @@ Career goal: {goal or "not given"}
     except Exception:
         return rule_text  # LLM down or error: keep the rule-based text
     
-def make_activities(match, profile, goal, courses, use_llm=False):
+def make_activities(match, profile, goal, use_llm=False):
     acts = []
     for m in match["missing"]:
         title = f"Learn {m['skill']}"
         res = m.get("resource") or ""
-        reason = f"Needed for {match['title']}"
+        # Career only names the need (learn this skill), not a course:
+        # the Planner weighs it against Tutor courses and Event events
+        reason = f"Skill gap for {match['title']}"
         ref = None if res.startswith("http") else (res or None)
-        # A Tutor course that teaches this skill: name it, so the student can register
-        course = course_for_skill(m["skill"], courses)
-        if course:
-            reason += (f". Tutor course: {course['name']} ({course['code']}), "
-                       f"register by {course['registration_deadline']}")
-            ref = f"course:{course['code']}"
         acts.append({
             "proposal_id": make_id("learning", title),
             "type": "learning",
@@ -214,7 +209,23 @@ def make_activities(match, profile, goal, courses, use_llm=False):
         "reason": llm_reason(match, goal, rule_text) if use_llm else rule_text,
     })
     return acts
+def merge_needs(acts):
+    """One Learn card per skill: the same gap from several jobs becomes one need.
 
+    Keeps the highest career value, the earliest deadline and names every job.
+    Other cards with the same id are kept once.
+    """
+    merged = {}
+    for a in acts:
+        pid = a["proposal_id"]
+        if pid not in merged:
+            merged[pid] = a
+        elif a["type"] == "learning":
+            old = merged[pid]
+            old["value"]["career"] = max(old["value"]["career"], a["value"]["career"])
+            old["window"]["deadline"] = min(old["window"]["deadline"], a["window"]["deadline"])
+            old["reason"] += ", " + a["reason"].removeprefix("Skill gap for ")
+    return list(merged.values())
 def social_score(event_topics, interests):
     if not event_topics:
         return 0.3
@@ -252,9 +263,15 @@ def score_events(events, companies, missing_skills, interests, goal):
                # The event is already over: the user cannot attend it, skip it
         if start.date() < TODAY:
             continue
-        title = f"Attend {e['name']}"
-        reason = ((f"Meet {', '.join(meets)}. " if meets else "")
-                  + (f"Learn about {', '.join(learns)}." if learns else "")) or "Social only, no career value"
+                # Career only scores the event. The Planner merges this card with the
+        # Event Agent's card (same id and time) and decides if it goes in the plan
+        title = e["name"]
+        parts = []
+        if meets:
+            parts.append(f"companies with jobs for you: {', '.join(meets)}")
+        if learns:
+            parts.append(f"covers skill gaps: {', '.join(learns)}")
+        reason = "Career value: " + "; ".join(parts)
         acts.append({
             "proposal_id": make_id("event", title),
             "type": "event",
@@ -291,7 +308,7 @@ if __name__ == "__main__":
     print("Skipped jobs with a past deadline:", len(past))
     raw = json.loads((DATA_DIR / "raw_postings.json").read_text(encoding="utf-8"))
     events = load_events()  # Event Agent API, or data/events.json if it is not running
-    courses = fetch_courses(user_id)  # Tutor courses that can close a skill gap
+    
     interests = [i.lower() for i in profile.get("interests") or []]
     goal = profile.get("target_title") or ""  # no goal given: do not guess one
     companies = {p["company"] for p in raw}
@@ -316,11 +333,12 @@ if __name__ == "__main__":
             continue
         # Only the top 3 kept jobs (good is sorted by score) use the LLM
         use_llm = llm_used < 3
-        acts += make_activities(match, profile, goal, courses, use_llm=use_llm)
+        acts += make_activities(match, profile, goal, use_llm=use_llm)
         if use_llm:
             llm_used += 1
     print(f"Skipped jobs (below {MIN_APPLY:.0%} or unrelated):", skipped)
     acts += score_events(events, companies, missing_skills, interests, goal)
+    acts = merge_needs(acts)  # one Learn card per skill, not one per job
         
     for a in acts:
         a["source_agent"] = "career"
