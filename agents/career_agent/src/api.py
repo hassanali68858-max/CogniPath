@@ -71,11 +71,10 @@ def upload_cv(user_id: str, file: UploadFile = File(...)):  # noqa: B008 (normal
     CV_DIR.mkdir(parents=True, exist_ok=True)
     cv_path = CV_DIR / f"{name}-cv.pdf"
     cv_path.write_bytes(file.file.read())
-
     text = read_pdf_text(cv_path)
     if not text:
         raise HTTPException(status_code=400, detail="Could not read any text from this PDF.")
-        profile = extract_profile(text)
+    profile = extract_profile(text)
     skills = fix_skill_names(clean_skills(profile.get("skills", [])))
     # Years of experience and highest degree are used in the match score (matcher.py)
     try:
