@@ -13,10 +13,6 @@ from .mastery import WEAK_MASTERY, topic_mastery
 from .models import MasteryLevel, TopicStatus
 from .spacing import next_review
 
-MAX_QUIZ_TOPICS = 5
-# Refresh quizzes have their own limit, so they never push out the weak and untested topics.
-MAX_REFRESH_TOPICS = 3
-
 
 class TargetKind(str, Enum):
     WEAK = "weak"  # quizzed before, mastery below WEAK_MASTERY
@@ -51,7 +47,7 @@ def select_quiz_targets(profile: StudentProfile, context: TutorContext) -> list[
         (t for t in targets if t.kind == TargetKind.REFRESH),
         key=lambda t: (not exam_in_horizon(t, context), t.review_due, t.topic.id),
     )
-    return learning[:MAX_QUIZ_TOPICS] + refresh[:MAX_REFRESH_TOPICS]
+    return learning + refresh
 
 
 def current_topics(profile: StudentProfile, context: TutorContext) -> list[TopicStatus]:

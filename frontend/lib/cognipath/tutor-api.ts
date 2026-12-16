@@ -30,15 +30,36 @@ export interface TopicStatus {
   next_review?: string | null; // strong topics only: when a refresh quiz is due
 }
 
+export interface OpportunityLink {
+  kind: 'summer_school' | 'winter_school' | 'erasmus';
+  title: string;
+  url: string | null;
+  application_deadline: string | null;
+  location: string | null;
+  source: 'demo' | 'sisu' | 'mobility_online';
+  reason: string;
+}
+
 export interface ForumLink {
   title: string;
   url: string | null;
   reason: string;
 }
 
+/** A suggestion the Tutor hands to the Planner (shared/contracts/activity_proposal.py). */
+export interface TutorProposal {
+  proposal_id: string;
+  title: string;
+  reason: string;
+  duration_min: number;
+  window: { earliest?: string | null; deadline?: string | null };
+  resource_url?: string | null;
+}
+
 export interface TutorReport {
-  proposals: { proposal_id: string }[];
+  proposals: TutorProposal[];
   progress: ProgressReport;
+  opportunities: OpportunityLink[];
   forums: ForumLink[];
   topics: TopicStatus[];
 }
@@ -83,10 +104,20 @@ export interface StudySetup {
   study_start: string;
   completed: { code: string; grade?: number | null }[];
   planned: string[];
+  credits_so_far?: number | null; // all completed credits, as Sisu shows them
+}
+
+export type DegreeLevel = 'bachelor' | 'master';
+
+export interface ProgrammeOption {
+  id: string;
+  name: string;
+  level: DegreeLevel | null;
+  total_credits: number;
 }
 
 export interface CatalogOptions {
-  programmes: { id: string; name: string }[];
+  programmes: ProgrammeOption[];
   courses: { code: string; label: string; credits: number }[];
 }
 
@@ -105,7 +136,13 @@ export const tutorApi = {
   },
   report: (c: TutorContext) => call<TutorReport>(`/tutor/${enc(c.userId)}/report?${window_(c)}`),
   catalogSource: () => call<CatalogSource>('/tutor/catalog/source'),
-  catalogOptions: () => call<CatalogOptions>('/tutor/catalog/options'),
+  /** Programmes of `level` (all without it) and the courses of `programmeId` (the seed courses without it). */
+  catalogOptions: (choice: { programmeId?: string; level?: DegreeLevel | null } = {}) => {
+    const query = new URLSearchParams();
+    if (choice.programmeId) query.set('programme_id', choice.programmeId);
+    if (choice.level) query.set('level', choice.level);
+    return call<CatalogOptions>(`/tutor/catalog/options?${query}`);
+  },
   /** null when the student has not set up their studies yet. */
   studies: (userId: string) =>
     call<StudySetup>(`/tutor/${enc(userId)}/studies`).catch((e: Error) =>

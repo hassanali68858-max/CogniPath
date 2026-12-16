@@ -4,7 +4,8 @@ Development backend for CogniPath. Today it serves:
 
 - the Planner API (`agents/planner_agent/api.py`): profiles, proposals, planning, decisions, re-planning
 - Tutor Agent routes (`backend/tutor.py`): `GET/PUT /tutor/{user_id}/studies` reads and saves a signed-up
-  student's study setup (`GET /tutor/catalog/options` lists the programmes and courses to choose from);
+  student's study setup (`GET /tutor/catalog/options?level=&programme_id=` lists the programmes of a degree level and the
+  courses of one programme);
   `GET /tutor/{user_id}/report` returns the progress report,
   topic mastery, forum links and proposals; `POST /tutor/{user_id}/proposals` stores the proposals for
   the Planner and withdraws Tutor proposals the agent no longer makes; `POST /tutor/{user_id}/quizzes`

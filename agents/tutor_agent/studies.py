@@ -1,7 +1,9 @@
 """The Tutor's study setup: what a signed-up student enters in place of their Sisu study plan.
 
 Sisu's student data (Ori/Osuva) needs a JYU login and integration access, so the student enters
-their programme, start date and completed and planned courses here once. Everything else comes from
+their programme, start date and completed and planned courses here once. Credits from courses
+they cannot tick (free electives, transferred credits) come from the total credits they enter,
+as Sisu shows it, minus the ticked courses. Everything else comes from
 the shared onboarding profile (``shared/contracts/student_profile.py``), but only while the student
 allows personalised suggestions:
 
@@ -29,6 +31,7 @@ from .student import CourseAttainment, Enrollment, StudentProfile
 
 CREDITS_PER_YEAR = 60
 MAX_COURSES = 100
+MAX_CREDITS = 1000
 
 
 class CompletedCourse(BaseModel):
@@ -45,6 +48,7 @@ class StudySetup(BaseModel):
     study_start: date
     completed: list[CompletedCourse] = Field(default_factory=list, max_length=MAX_COURSES)
     planned: list[str] = Field(default_factory=list, max_length=MAX_COURSES)  # course codes
+    credits_so_far: Optional[float] = Field(None, ge=0, le=MAX_CREDITS)  # all completed credits, as Sisu shows
 
 
 def setup_problems(setup: StudySetup, catalog: Catalog) -> list[str]:
@@ -77,6 +81,7 @@ def student_from_setup(
         study_start=setup.study_start,
         target_graduation=_target_graduation(setup, shared, catalog),
         completed=completed,
+        other_credits=max(0.0, (setup.credits_so_far or 0.0) - sum(c.credits for c in completed)),
         enrolled=_enrolled(shared, catalog, sisu_links, {c.code for c in completed}),
         planned=setup.planned,
         **({"interests": [_tag(i) for i in shared.interests], "languages": shared.languages} if shared else {}),

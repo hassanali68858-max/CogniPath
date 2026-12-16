@@ -5,7 +5,7 @@ import { Opt, Req } from '@/components/FieldMark';
 import Link from 'next/link';
 import { CalendarDays, GraduationCap, Loader2, Search, Settings2 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { tutorApi, type CatalogOptions, type StudySetup } from '@/lib/cognipath/tutor-api';
+import { tutorApi, type CatalogOptions, type DegreeLevel, type ProgrammeOption, type StudySetup } from '@/lib/cognipath/tutor-api';
 import type { StudentProfile } from '@/lib/types';
 
 type Props = { userId: string; onSaved: () => void; onCancel?: () => void };
@@ -14,22 +14,31 @@ const input = 'mt-1.5 [display:block] w-full rounded-xl border border-slate-300 
 
 /** The three steps a student goes through once: programme and start, finished courses, planned courses. */
 export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
-  const [options, setOptions] = useState<CatalogOptions | null>(null);
+  const [programmes, setProgrammes] = useState<ProgrammeOption[] | null>(null);
+  const [courses, setCourses] = useState<CatalogOptions['courses'] | null>(null);
   const [setup, setSetup] = useState<StudySetup | null>(null);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([tutorApi.catalogOptions(), tutorApi.studies(userId)]).then(
-      ([o, s]) => {
-        setOptions(o);
-        setSetup(s ?? { programme_id: o.programmes[0]?.id ?? '', study_start: '', completed: [], planned: [] });
-      },
-      (e: Error) => setError(e.message),
-    );
-    api.getStudentProfile(userId).then(setProfile, () => setProfile(null));
+    const profileOrNull = api.getStudentProfile(userId).catch(() => null);
+    Promise.all([tutorApi.studies(userId), profileOrNull])
+      .then(async ([s, p]) => {
+        setProfile(p);
+        const o = await tutorApi.catalogOptions({ level: programmeLevel(p) });
+        setProgrammes(o.programmes);
+        setSetup(s ?? { programme_id: o.programmes.length === 1 ? o.programmes[0].id : '', study_start: '', completed: [], planned: [] });
+      })
+      .catch((e: Error) => setError(e.message));
   }, [userId]);
+
+  const programmeId = setup?.programme_id;
+  useEffect(() => {
+    if (!programmeId) return;
+    setCourses(null);
+    tutorApi.catalogOptions({ programmeId }).then((o) => setCourses(o.courses), (e: Error) => setError(e.message));
+  }, [programmeId]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -57,11 +66,11 @@ export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
   const completed = useMemo(() => new Set((setup?.completed ?? []).map((c) => c.code)), [setup]);
   const planned = useMemo(() => new Set(setup?.planned ?? []), [setup]);
   const credits = useMemo(
-    () => (options?.courses ?? []).filter((c) => completed.has(c.code)).reduce((sum, c) => sum + c.credits, 0),
-    [options, completed],
+    () => (courses ?? []).filter((c) => completed.has(c.code)).reduce((sum, c) => sum + c.credits, 0),
+    [courses, completed],
   );
 
-  if (!options || !setup) {
+  if (!programmes || !setup) {
     return error
       ? <p role="alert" className="mt-4 text-sm text-red-800">Could not load the study setup: {error}</p>
       : <Loader2 className="mx-auto mt-8 h-6 w-6 animate-spin text-blue-500" aria-label="Loading the study setup" />;
@@ -76,6 +85,7 @@ export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
   const togglePlanned = (code: string) =>
     setSetup({ ...setup, planned: planned.has(code) ? setup.planned.filter((p) => p !== code) : [...setup.planned, code] });
 
+  const chooseProgramme = (id: string) => setSetup({ ...setup, programme_id: id, completed: [], planned: [] });
   const ready = !!setup.programme_id && !!setup.study_start;
 
   return (
@@ -88,20 +98,32 @@ export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
 
       <Step n={1} title="Your programme" hint="Which degree you are studying and when you started.">
         <label htmlFor="tutor-programme" className="[display:block] font-medium text-slate-800">Degree programme<Req /></label>
-        <select id="tutor-programme" required value={setup.programme_id} onChange={(e) => setSetup({ ...setup, programme_id: e.target.value })} className={input}>
-          {options.programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <select id="tutor-programme" required value={setup.programme_id} onChange={(e) => chooseProgramme(e.target.value)} className={input}>
+          <option value="" disabled>Choose your programme</option>
+          {programmes.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.total_credits} ECTS)</option>)}
         </select>
+        <p className="mt-1.5 text-xs text-slate-500">{programmeHint(programmeLevel(profile), programmes.length)}</p>
         <label htmlFor="tutor-start" className="[display:block] mt-4 font-medium text-slate-800">Study start<Req /></label>
         <input id="tutor-start" type="date" required value={setup.study_start} onChange={(e) => setSetup({ ...setup, study_start: e.target.value })} className={input} />
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />The day you started the programme. It sets the pace you should keep.</p>
       </Step>
 
       <Step n={2} optional title="Courses you have completed" hint="Tick everything you have already passed." badge={`${completed.size} ticked · ${credits} cr`}>
-        <CourseChecklist options={options.courses} checked={completed} onToggle={toggleCompleted} label="Search completed courses" />
+        <label htmlFor="tutor-credits" className="[display:block] font-medium text-slate-800">Credits so far<Opt /></label>
+        <input id="tutor-credits" type="number" min={0} max={1000} step={1} inputMode="numeric" placeholder="e.g. 95"
+          value={setup.credits_so_far ?? ''}
+          onChange={(e) => setSetup({ ...setup, credits_so_far: e.target.value === '' ? null : Number(e.target.value) })}
+          className={input} />
+        <p className="mt-1.5 mb-3 text-xs text-slate-500">All the credits you have completed, as Sisu shows them. Credits you cannot tick below, such as electives or transferred studies, then count too.</p>
+        {setup.programme_id
+          ? <CourseChecklist options={courses} checked={completed} onToggle={toggleCompleted} label="Search completed courses" />
+          : <p className="text-xs text-slate-500">Choose your programme first.</p>}
       </Step>
 
       <Step n={3} optional title="Courses you plan to take" hint="What you want to study next. Courses you finished are hidden here." badge={`${planned.size} ticked`}>
-        <CourseChecklist options={options.courses.filter((c) => !completed.has(c.code))} checked={planned} onToggle={togglePlanned} label="Search planned courses" />
+        {setup.programme_id
+          ? <CourseChecklist options={courses && courses.filter((c) => !completed.has(c.code))} checked={planned} onToggle={togglePlanned} label="Search planned courses" />
+          : <p className="text-xs text-slate-500">Choose your programme first.</p>}
       </Step>
 
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-800">Could not save: {error}</p>}
@@ -155,6 +177,7 @@ function ProfileSummary({ profile }: { profile: StudentProfile | null }) {
         <p className="mt-2 text-xs text-slate-500">Loading your profile…</p>
       ) : (
         <dl className="mt-2 space-y-1.5 text-xs text-slate-700">
+          <Row label="Degree level" value={profile.studies.degree_level ?? 'not set'} />
           <Row label="Expected graduation" value={grad || 'not set'} />
           <Row label="Languages" value={langs.length ? langs.join(', ') : 'not set'} />
           <Row label="Interests" value={interests.length ? interests.join(', ') : 'not set'} />
@@ -163,6 +186,17 @@ function ProfileSummary({ profile }: { profile: StudentProfile | null }) {
       )}
     </div>
   );
+}
+
+/** The programme level to list; doctoral and other students see every programme. */
+function programmeLevel(profile: StudentProfile | null): DegreeLevel | null {
+  const level = profile?.studies.degree_level;
+  return level === 'bachelor' || level === 'master' ? level : null;
+}
+
+function programmeHint(level: DegreeLevel | null, count: number): string {
+  if (!level) return `${count} programmes. Set your degree level in Settings to see only bachelor's or master's programmes.`;
+  return `${count} ${level}'s programmes, because your profile says you study for a ${level}'s degree.`;
 }
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -174,16 +208,19 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-type ChecklistProps = { options: CatalogOptions['courses']; checked: Set<string>; onToggle: (code: string) => void; label: string };
+type ChecklistProps = { options: CatalogOptions['courses'] | null; checked: Set<string>; onToggle: (code: string) => void; label: string };
 
 function CourseChecklist({ options, checked, onToggle, label }: ChecklistProps) {
   const [query, setQuery] = useState('');
+  if (!options) {
+    return <p className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="h-4 w-4 animate-spin text-blue-500" />Loading the programme&apos;s courses…</p>;
+  }
   const shown = options.filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or code" aria-label={label}
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${options.length} courses by name or code`} aria-label={label}
           className="[display:block] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
       </div>
       <ul className="mt-2 max-h-52 list-none space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5">

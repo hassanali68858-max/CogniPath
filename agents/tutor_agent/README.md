@@ -10,7 +10,8 @@ The Tutor Agent helps students only. It has two sub-agents:
 
 `propose(profile, context)` returns `list[ActivityProposal]` for the Planner (see
 [`agents/README.md`](../README.md)). `run(profile, context)` also returns the progress
-report, the mastery of each current topic and the forum links for the frontend.
+report, the mastery of each current topic, the open schools and exchanges, and the forum
+links for the frontend.
 
 ## Layout
 
@@ -20,11 +21,14 @@ report, the mastery of each current topic and the forum links for the frontend.
 | `studies.py` | The study setup a signed-up student enters, combined with the shared profile |
 | `catalog.py` | Degree rules, courses, opportunities, topic graph, `TutorContext` |
 | `seed.py` | Loads [`data/seed/tutor/`](../../data/seed/tutor/) |
-| `sisu.py` | Live course data from JYU Sisu (public Kori API) for the linked seed courses |
+| `sisu.py` | Live catalog: linked seed courses, programmes, summer and winter schools, Erasmus exchanges |
+| `kori.py` | Client for JYU Sisu's public course API (Kori) |
+| `sisu_programmes.py` | Real JYU bachelor's and master's programmes and all their courses, from Kori |
+| `mobility_online.py` | Real JYU Erasmus+ destinations from JYU's Mobility-Online search |
 | `tutor.py` | `run` and `propose`: calls both sub-agents |
 | `course_opportunity/progress.py` | Credits per module, graduation pace, warnings, advisor meeting |
 | `course_opportunity/courses.py` | "Register for course X" proposals |
-| `course_opportunity/opportunities.py` | School and Erasmus application proposals, forum links |
+| `course_opportunity/opportunities.py` | School and Erasmus application proposals and links, forum links |
 | `course_opportunity/scoring.py` | Shared scoring rules and the 0–1 value rubric |
 | `course_opportunity/decisions.py` | What the agent learns from accept and reject decisions in the Planner |
 | `quiz/mastery.py` | Mastery per topic from the quiz history |
@@ -78,10 +82,10 @@ Quiz:
 - Spaced repetition (`quiz/spacing.py`): a strong topic gets a refresh quiz when it is due
   within the horizon. The gap grows with each quiz passed in a row (1, 3, 7, 14, then
   30 days); a failed quiz starts the run again. A refresh quiz has no review item, starts
-  on its due day, and is worth 0.3. Refreshes have their own limit, so they never take
-  the place of weak or untested topics, and topics that build on them do not wait for them.
+  on its due day, and is worth 0.3. Topics that build on a refreshed topic do not wait for it.
 
-The constants at the top of each module set these limits.
+Like the other agents, the Tutor sends every proposal that passes these rules; the Planner
+decides which ones fit the student's week. The constants at the top of each module set the rules.
 
 ## Run the demo
 
@@ -97,7 +101,8 @@ python -m agents.tutor_agent.cli quiz --student student001 --topic rdf
 In the app, the **Study progress** card on the dashboard shows the Tutor (see the
 [frontend README](../../frontend/README.md)). The card and `POST /demo/seed` run the Tutor as of
 the real today, so the Planner never gets a Tutor suggestion whose deadline has passed. A quiz
-taken there changes the topic mastery and the suggestions. **Send to Planner** stores them for planning.
+taken there changes the topic mastery and the suggestions. Each time the card loads the report, it
+also sends the suggestions to the Planner (`POST /tutor/{user_id}/proposals`), which decides what to schedule.
 A signed-up student first fills in **Set up your studies** in the card; **Edit studies** changes it later.
 
 ## LLM questions
@@ -134,11 +139,19 @@ The Tutor can take course data live from the University of Jyväskylä Sisu:
 export TUTOR_CATALOG_SOURCE=sisu
 ```
 
-Then start the backend or the CLI in the same shell. The backend loads the data once, so
-restart it to get new data. [`data/seed/tutor/sisu_courses.json`](../../data/seed/tutor/sisu_courses.json)
-links seed courses to real JYU courses. What Sisu replaces, and what happens when it cannot
+Then start the backend or the CLI in the same shell. The backend loads the data once at
+start (about 40 seconds, mostly Mobility-Online), so restart it to get new data.
+[`data/seed/tutor/sisu_courses.json`](../../data/seed/tutor/sisu_courses.json)
+links seed courses to real JYU courses. What each source gives, and what happens when it cannot
 answer, is in the docstring of [`sisu.py`](sisu.py). Sisu replaces the seed offerings
 completely, so a course without published teaching in Sisu gets no registration proposal.
+In the same way, a Sisu summer or winter school without published teaching is shown to
+the student but not sent to the Planner. The frontend marks each school and exchange as
+"Live from JYU Sisu", "Live from JYU Mobility-Online" or "Demo data".
+
+In the study setup, a student sees the programmes of the degree level in their profile, and
+all courses of the chosen programme. The pace uses the programme's real credit total
+(120 ECTS for a master's, 180 for a bachelor's) and the "credits so far" the student enters.
 
 Only Sisu's public course API (Kori) is used. It needs no login and holds no personal data.
 A student's completed courses, enrolments and study plan are in Sisu's Ori and Osuva APIs,
@@ -149,5 +162,5 @@ so a signed-up student enters these fields in the study setup ([`studies.py`](st
 
 - [ ] Ask JYU for Sisu integration credentials, then load the `StudentProfile` fields marked "Sisu" from Ori and Osuva
 - [ ] Quizzes from the student's own notes and slides
-- [ ] Real opportunity sources (Erasmus partner lists, summer school listings, forums)
+- [ ] Real opportunity sources for schools outside JYU and forums
 - [ ] Wrap `propose` as a node when the team adds orchestration (LangGraph)

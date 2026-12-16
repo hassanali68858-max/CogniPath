@@ -11,6 +11,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, HttpUrl
 
+from ..catalog import OpportunityKind, OpportunitySource
+
 
 class ProgressStatus(str, Enum):
     ON_TRACK = "on_track"
@@ -80,6 +82,20 @@ class UpcomingCourse(BaseModel):
     end: date
     registration_deadline: date
     from_sisu: bool
+
+
+class OpportunityLink(BaseModel):
+    """A school or exchange open to the student. Those with a deadline also go to the Planner."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: OpportunityKind
+    title: str
+    url: Optional[HttpUrl] = None
+    application_deadline: Optional[date] = None
+    location: Optional[str] = None
+    source: OpportunitySource
+    reason: str
 
 
 class ForumLink(BaseModel):
