@@ -52,6 +52,7 @@ export default function SettingsPage() {
       <Link href="/cognipath" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900"><ArrowLeft className="h-4 w-4" />Back to your week</Link>
       <h1 className="mt-4 font-display text-3xl font-semibold tracking-tight">Settings</h1>
       <p className="mt-1 text-sm text-slate-600">Signed in as <b>{session?.user?.email || session?.user?.name || userId}</b></p>
+      <p className="mt-1 text-xs text-slate-500">Fields marked <span className="req-mark" style={{ marginLeft: 0 }}>*</span> are required. The others are optional.</p>
 
       {!profile ? (
         <div className="mt-8">{error ? <ErrorNote>{error}</ErrorNote> : <p className="text-sm text-slate-600">Loading…</p>}</div>

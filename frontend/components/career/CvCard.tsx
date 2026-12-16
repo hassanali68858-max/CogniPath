@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, Loader2, Play, Upload } from "lucide-react";
+import { Opt, Req } from "@/components/FieldMark";
 import { useState } from "react";
 
 import { errorText, useToast } from "@/components/Toast";
@@ -55,7 +56,7 @@ export function CvCard({ onPipelineDone }: { onPipelineDone: () => void }) {
 
       <label className="dropzone">
         <Upload size={22} />
-        <b>{file ? file.name : "Choose your CV (PDF)"}</b>
+        <b>{file ? file.name : <>Choose your CV (PDF)<Req /></>}</b>
         <span className="small faint">Click to pick a file</span>
         <input type="file" accept="application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
       </label>

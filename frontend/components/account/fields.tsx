@@ -7,14 +7,15 @@ import { useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
 
 
+import { Opt, Req } from '@/components/FieldMark';
 import { cn } from '@/lib/cognipath/theme';
 import type { DegreeLevel, StudentProfile } from '@/lib/types';
 
 export const inputClass = 'acct-input';
-export function Field({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: React.ReactNode }) {
+export function Field({ label, hint, htmlFor, required, optional, children }: { label: string; hint?: string; htmlFor?: string; required?: boolean; optional?: boolean; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="acct-label">{label}</label>
+      <label htmlFor={htmlFor} className="acct-label">{label}{required && <Req />}{optional && <Opt />}</label>
       {children}
       {hint && <p className="acct-hint">{hint}</p>}
     </div>
@@ -29,7 +30,7 @@ export function PasswordInput({ id, value, onChange, autoComplete, required }: {
       <input id={id} type={shown ? 'text' : 'password'} autoComplete={autoComplete} required={required} className={inputClass}
         style={{ paddingRight: 44 }} value={value} onChange={(e) => onChange(e.target.value)} />
       <button type="button" onClick={() => setShown((v) => !v)} aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} title={shown ? 'Hide password' : 'Show password'}
-        style={{ position: 'absolute', top: '50%', right: 8, transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: 8, color: '#64748b', cursor: 'pointer', padding: 0 }}>
+        style={{ position: 'absolute', top: '50%', right: 8, transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, border: 'none', background: 'transparent', borderRadius: 8, color: 'var(--ink-3)', cursor: 'pointer', padding: 0 }}>
         {shown ? <EyeOff size={18} /> : <Eye size={18} />}
       </button>
     </div>
@@ -100,20 +101,20 @@ type SectionProps = { profile: StudentProfile; onChange: (p: StudentProfile) => 
 export function AboutSection({ profile, onChange }: SectionProps) {
   return (
     <div className="space-y-5">
-      <Field label="What should we call you?" htmlFor="display_name">
+      <Field label="What should we call you?" htmlFor="display_name" optional>
         <input id="display_name" className={inputClass} value={profile.display_name} onChange={(e) => onChange({ ...profile, display_name: e.target.value })} />
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="City" htmlFor="city" hint="Used to keep events within reach.">
+        <Field label="City" htmlFor="city" hint="Used to keep events within reach." optional>
           <input id="city" className={inputClass} value={profile.city} onChange={(e) => onChange({ ...profile, city: e.target.value })} />
         </Field>
-        <Field label="Country" htmlFor="country">
+        <Field label="Country" htmlFor="country" required>
           <select id="country" className={inputClass} value={profile.country} onChange={(e) => onChange({ ...profile, country: e.target.value })}>
             {COUNTRIES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
           </select>
         </Field>
       </div>
-      <Field label="Languages you speak" hint="Agents will not suggest events or courses in a language you do not speak.">
+      <Field label="Languages you speak" hint="Agents will not suggest events or courses in a language you do not speak." required>
         <ChoiceChips label="Languages" options={LANGUAGES} value={profile.languages} onChange={(languages) => onChange({ ...profile, languages })} />
       </Field>
     </div>
@@ -125,7 +126,7 @@ export function StudiesSection({ profile, onChange }: SectionProps) {
   const set = (patch: Partial<StudentProfile['studies']>) => onChange({ ...profile, studies: { ...s, ...patch } });
   return (
     <div className="space-y-5">
-      <Field label="Degree level" hint="So a master’s student is not offered bachelor courses.">
+      <Field label="Degree level" hint="So a master’s student is not offered bachelor courses." required>
         <div role="radiogroup" aria-label="Degree level" className="grid gap-2 sm:grid-cols-2">
           {DEGREES.map(([k, title, text]) => (
             <button key={k} type="button" role="radio" aria-checked={s.degree_level === k} onClick={() => set({ degree_level: k })}
@@ -146,13 +147,13 @@ export function StudiesSection({ profile, onChange }: SectionProps) {
         </div>
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Programme" htmlFor="programme"><input id="programme" className={inputClass} value={s.programme} placeholder="Information Technology" onChange={(e) => set({ programme: e.target.value })} /></Field>
-        <Field label="University" htmlFor="university"><input id="university" className={inputClass} value={s.university} placeholder="University of Jyväskylä" onChange={(e) => set({ university: e.target.value })} /></Field>
+        <Field label="Programme" htmlFor="programme" optional><input id="programme" className={inputClass} value={s.programme} placeholder="Information Technology" onChange={(e) => set({ programme: e.target.value })} /></Field>
+        <Field label="University" htmlFor="university" optional><input id="university" className={inputClass} value={s.university} placeholder="University of Jyväskylä" onChange={(e) => set({ university: e.target.value })} /></Field>
       </div>
-      <Field label="Expected graduation" htmlFor="grad">
+      <Field label="Expected graduation" htmlFor="grad" optional>
         <input id="grad" type="month" className={inputClass} value={s.expected_graduation ?? ''} onChange={(e) => set({ expected_graduation: e.target.value || null })} />
       </Field>
-      <Field label="Courses you take now" hint="Course codes, for example TIES4570. Press Enter after each.">
+      <Field label="Courses you take now" hint="Course codes, for example TIES4570. Press Enter after each." optional>
         <TagPicker value={s.current_courses} onChange={(current_courses) => set({ current_courses })} placeholder="TIES4570" />
       </Field>
     </div>
@@ -164,16 +165,16 @@ export function CareerSection({ profile, onChange }: SectionProps) {
   const set = (patch: Partial<StudentProfile['career']>) => onChange({ ...profile, career: { ...c, ...patch } });
   return (
     <div className="space-y-5">
-      <Field label="Jobs or internships you are aiming for">
+      <Field label="Jobs or internships you are aiming for" optional>
         <TagPicker value={c.target_roles} onChange={(target_roles) => set({ target_roles })} suggestions={['AI engineer', 'Frontend developer', 'Data analyst', 'Software engineer']} placeholder="AI engineer" />
       </Field>
-      <Field label="Where would you work?">
+      <Field label="Where would you work?" optional>
         <ChoiceChips label="Countries" options={COUNTRIES} value={c.countries} onChange={(countries) => set({ countries })} />
       </Field>
-      <Field label="Skills you already have">
+      <Field label="Skills you already have" optional>
         <TagPicker value={c.skills} onChange={(skills) => set({ skills })} suggestions={['Python', 'TypeScript', 'React', 'SQL']} placeholder="Python" />
       </Field>
-      <Field label="Things you enjoy outside studies" hint="Used to suggest events you will actually like.">
+      <Field label="Things you enjoy outside studies" hint="Used to suggest events you will actually like." optional>
         <TagPicker value={profile.interests} onChange={(interests) => onChange({ ...profile, interests })} suggestions={INTERESTS} />
       </Field>
     </div>
@@ -187,21 +188,21 @@ export function TimeSection({ profile, onChange }: SectionProps) {
   return (
     <div className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-3">
-        <Field label="Day starts" htmlFor="ds"><input id="ds" type="time" className={inputClass} value={a.day_start.slice(0, 5)} onChange={(e) => set({ day_start: e.target.value })} /></Field>
-        <Field label="Day ends" htmlFor="de"><input id="de" type="time" className={inputClass} value={a.day_end.slice(0, 5)} onChange={(e) => set({ day_end: e.target.value })} /></Field>
-        <Field label="Evening starts" htmlFor="ev" hint="Late sessions count as less ideal."><input id="ev" type="time" className={inputClass} value={a.evening_after.slice(0, 5)} onChange={(e) => set({ evening_after: e.target.value })} /></Field>
+        <Field label="Day starts" htmlFor="ds" required><input id="ds" type="time" className={inputClass} value={a.day_start.slice(0, 5)} onChange={(e) => set({ day_start: e.target.value })} /></Field>
+        <Field label="Day ends" htmlFor="de" required><input id="de" type="time" className={inputClass} value={a.day_end.slice(0, 5)} onChange={(e) => set({ day_end: e.target.value })} /></Field>
+        <Field label="Evening starts" htmlFor="ev" hint="Late sessions count as less ideal." required><input id="ev" type="time" className={inputClass} value={a.evening_after.slice(0, 5)} onChange={(e) => set({ evening_after: e.target.value })} /></Field>
       </div>
-      <Field label={`Planned time per day: ${Math.floor(a.daily_cap_min / 60)} h ${a.daily_cap_min % 60 ? `${a.daily_cap_min % 60} min` : ''}`} htmlFor="cap" hint="Lectures and work shifts do not count towards this limit.">
+      <Field label={`Planned time per day: ${Math.floor(a.daily_cap_min / 60)} h ${a.daily_cap_min % 60 ? `${a.daily_cap_min % 60} min` : ''}`} htmlFor="cap" hint="Lectures and work shifts do not count towards this limit." required>
         <input id="cap" type="range" min={30} max={720} step={15} className="w-full accent-slate-900" value={a.daily_cap_min} onChange={(e) => set({ daily_cap_min: Number(e.target.value) })} />
       </Field>
-      <Field label="Days you want kept free">
+      <Field label="Days you want kept free" optional>
         <ChoiceChips label="Free days" options={WEEKDAYS.map((d, i) => [String(i), d])} value={a.free_weekdays.map(String)} onChange={(v) => set({ free_weekdays: v.map(Number).sort() })} />
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Most you would pay for an event (EUR)" htmlFor="price" hint="Leave empty for no limit.">
+        <Field label="Most you would pay for an event (EUR)" htmlFor="price" hint="Leave empty for no limit." optional>
           <input id="price" type="number" min={0} className={inputClass} value={profile.max_event_price_eur ?? ''} onChange={(e) => onChange({ ...profile, max_event_price_eur: num(e.target.value) })} />
         </Field>
-        <Field label="Furthest you would travel (km)" htmlFor="km" hint="Leave empty for no limit.">
+        <Field label="Furthest you would travel (km)" htmlFor="km" hint="Leave empty for no limit." optional>
           <input id="km" type="number" min={0} className={inputClass} value={profile.max_travel_km ?? ''} onChange={(e) => onChange({ ...profile, max_travel_km: num(e.target.value) })} />
         </Field>
       </div>
@@ -211,8 +212,8 @@ export function TimeSection({ profile, onChange }: SectionProps) {
 
 const CONSENTS: { key: keyof StudentProfile['consents']; title: string; text: string }[] = [
   { key: 'personalised_suggestions', title: 'Tailor suggestions to my profile', text: 'The agents use your profile to choose what to suggest. Without this they only send general suggestions.' },
-  { key: 'email_events', title: 'Find events in my email', text: 'The Event Agent may read event invitations in your email. Off until you turn it on.' },
-  { key: 'calendar_import', title: 'Import lectures and shifts from my calendar', text: 'Fixed commitments can be read from a calendar instead of typed in. Off until you turn it on.' },
+  { key: 'email_events', title: 'Find events in my email', text: 'The Event Agent may read event invitations in your email. You can turn this off at any time in Settings.' },
+  { key: 'calendar_import', title: 'Import lectures and shifts from my calendar', text: 'Fixed commitments can be read from a calendar instead of typed in. You can turn this off at any time in Settings.' },
 ];
 
 export function PrivacySection({ profile, onChange }: SectionProps) {
