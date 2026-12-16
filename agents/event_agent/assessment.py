@@ -13,7 +13,7 @@ WEIGHTS = (0.55, 0.20, 0.15, 0.10)
 RECOMMEND = (80, 75, 65, 55)
 CONSIDER = (60, 60, 50, 35)
 CUT_LEVEL = 0.72
-BATCH_SIZE = 5  # events per AI request; small batches keep each request within per-minute token limits
+BATCH_SIZE = 20  # events per AI request (fits a paid API's limits; lower it for free tiers)
 
 
 def eligible_for_catalog_analysis(event, now: datetime) -> bool:
@@ -59,6 +59,11 @@ class AssessmentBatch(Output):
     events: list[Assessment]
 
 
+def labels_for(keys) -> dict[str, str]:
+    """Short labels (e1, e2, ...) for the model in place of long event IDs, which it sometimes miscopies."""
+    return {f"e{number}": key for number, key in enumerate(keys, 1)}
+
+
 def check_ids(outputs, expected):
     if sorted(item.event_id for item in outputs) != sorted(expected):
         raise ModelUnavailable("The agent model did not assess every event exactly once")
@@ -92,6 +97,7 @@ def collect_knowledge(conn, client, settings, candidates):
                 missing.append(key)
 
         if missing:
+            labels = labels_for(missing)
             if not settings.collection_agent_key:
                 raise ModelUnavailable("Set COLLECTION_AGENT_KEY in the Event Agent .env")
             knowledge = structured(
@@ -106,13 +112,13 @@ def collect_knowledge(conn, client, settings, candidates):
                         "For Finnish text return Finnish. Use English names for languages and include a verbatim "
                         "excerpt as language_evidence. Return no inferred languages for weak signals such as a "
                         "venue name, a proper name, or an ambiguous short title.\n"
-                        + json.dumps({key: evidence[key] for key in missing}, ensure_ascii=False)
+                        + json.dumps({label: evidence[key] for label, key in labels.items()}, ensure_ascii=False)
                     ),
                 }],
             )
-            check_ids(knowledge.events, missing)
+            check_ids(knowledge.events, labels)
             for item in knowledge.events:
-                key = item.event_id
+                key = labels[item.event_id]
                 quote = item.language_evidence
                 supported = bool(quote and evidence_matches(
                     quote, "\n".join(filter(None, (by_key[key].title, by_key[key].description)))
@@ -150,6 +156,7 @@ def assess(conn, client, settings, prefs, candidates):
         events_by_key = {key: with_inferred_language(event, knowledge[key]) for key, event, _ in batch}
         details = {key: event.model_dump(mode="json") for key, event in events_by_key.items()}
         evidence = {key: event_evidence(event) for key, event, _ in batch}
+        labels = labels_for(details)
 
         if not settings.recommend_agent_key:
             raise ModelUnavailable("Set RECOMMEND_AGENT_KEY in the Event Agent .env")
@@ -168,19 +175,19 @@ def assess(conn, client, settings, prefs, candidates):
                     "than confirmed. Do not claim unknown facts.\n"
                     + json.dumps({
                         "preferences": prefs.model_dump(include={"topics", "locations", "languages", "attendance"}),
-                        "events": [{"id": key, "details": details[key],
-                                    "relationships": knowledge[key]["relationships"]} for key in details],
+                        "events": [{"id": label, "details": details[key],
+                                    "relationships": knowledge[key]["relationships"]} for label, key in labels.items()],
                     }, ensure_ascii=False)
                 ),
             }],
         )
-        check_ids(ratings.events, details)
+        check_ids(ratings.events, labels)
         for rating in ratings.events:
             scores = (rating.interest, rating.language, rating.attendance, rating.travel)
             # Also check the two goal scores (career, study) are inside 0-100
             if any(not 0 <= value <= 100 for value in (*scores, rating.career, rating.study)):
                 raise ModelUnavailable("The recommendation model returned a score outside 0–100")
-            key = rating.event_id
+            key = labels[rating.event_id]
             quotes = [quote for quote in rating.evidence if evidence_matches(quote, evidence[key])]
             results[key] = decision(events_by_key[key], prefs, rating, quotes, knowledge[key]["relationships"])
             if events_by_key[key].language_inferred:
