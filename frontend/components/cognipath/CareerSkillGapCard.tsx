@@ -23,6 +23,8 @@ const mainBtn = `${btn} bg-orange-500 text-white hover:bg-orange-600`;
 const softBtn = `${btn} bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50`;
 
 function MatchCard({ m }: { m: InternshipMatch }) {
+    // Gaps that are not skills (degree, years of work experience), sent by the Career API
+  const otherGaps = (m as InternshipMatch & { otherGaps?: string[] }).otherGaps ?? [];
   const { userId } = useUser();
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [step, setStep] = useState<ApplyStep | null>(null);
@@ -85,7 +87,7 @@ function MatchCard({ m }: { m: InternshipMatch }) {
         </div>
         <div className="shrink-0 text-right">
           <p className="text-xl font-bold tabular-nums text-orange-600">{m.match}%</p>
-          <p className="text-[11px] text-slate-500">skill match</p>
+          <p className="text-[11px] text-slate-500">match</p>
         </div>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-orange-100" role="progressbar" aria-valuenow={m.match} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.org} skill match`}>
@@ -105,7 +107,16 @@ function MatchCard({ m }: { m: InternshipMatch }) {
           ))}
         </div>
       </div>
-
+      {otherGaps.length > 0 && (
+        <div className="mt-2">
+          <p className="text-xs font-medium text-slate-600">Other gaps</p>
+          <ul className="mt-1 space-y-0.5">
+            {otherGaps.map((g) => (
+              <li key={g} className="text-xs text-orange-800">• {g}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <button onClick={draft} disabled={busy}
         className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-500">
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PenLine className="h-3.5 w-3.5" />}

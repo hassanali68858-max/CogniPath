@@ -10,6 +10,7 @@ logging.getLogger("rdflib").setLevel(logging.ERROR)  # hide harmless URI warning
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/, for db.py
 from db import latest_cv_skills, load_postings, load_user_profile, save_matches  # noqa: E402
 from esco import skills_to_uris  # noqa: E402
+from profile_client import DEGREE_RANK, student_facts  # noqa: E402
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 CAREER = Namespace("https://example.org/cognipath/career#")
@@ -32,9 +33,33 @@ SELECT ?skill ?res ?url WHERE {
 }
 """
 
-
 def short(iri):
     return str(iri).split("#")[1]
+
+# Weights of the match score parts (decided by elham). Skills always count; degree and
+# experience count only when both the ad and the student give that information.
+WEIGHTS = {"skills": 0.6, "degree": 0.2, "experience": 0.2}
+
+def degree_fit(required, have):
+    """1 = degree is enough, 0.5 = one level below, 0 = further below, None = cannot tell."""
+    if required not in DEGREE_RANK or have not in DEGREE_RANK:
+        return None
+    gap = DEGREE_RANK[required] - DEGREE_RANK[have]
+    return 1.0 if gap <= 0 else 0.5 if gap == 1 else 0.0
+
+
+def experience_fit(required, have):
+    """Share of the asked years the student has (max 1). None = nothing asked or unknown."""
+    if not required or have is None:
+        return None
+    return min(1.0, have / required)
+
+
+def combined_score(parts):
+    """Weighted mean of the known parts; unknown parts are left out and the rest re-weighted."""
+    known = {k: v for k, v in parts.items() if v is not None}
+    total = sum(WEIGHTS[k] for k in known)
+    return sum(WEIGHTS[k] * v for k, v in known.items()) / total
 
 
 if __name__ == "__main__":
@@ -84,6 +109,10 @@ if __name__ == "__main__":
     resources = {row.skill: (str(row.url) if row.url else None) for row in g.query(RESOURCES)}
     results = []
     gap_counter = Counter()
+    # Facts of each ad from classifier.py, and the student's degree + experience
+    ad_facts = {p["title"]: p for p in postings}
+    student = student_facts(profile["user_id"])
+    print(f"Student degree: {student['degree']}, years of experience: {student['years']}")
 
     for title, skills in required.items():
         

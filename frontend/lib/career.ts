@@ -15,6 +15,7 @@ export type CareerProfile = {
   target_title: string;
   interests: string[];
   saved?: boolean;
+  from_student_profile?: boolean; // true = pre-filled from the sign-up / Settings profile, not saved yet
 };
 
 export type Job = {

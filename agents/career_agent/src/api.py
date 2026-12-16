@@ -71,13 +71,19 @@ def upload_cv(user_id: str, file: UploadFile = File(...)):  # noqa: B008 (normal
     CV_DIR.mkdir(parents=True, exist_ok=True)
     cv_path = CV_DIR / f"{name}-cv.pdf"
     cv_path.write_bytes(file.file.read())
-
     text = read_pdf_text(cv_path)
     if not text:
         raise HTTPException(status_code=400, detail="Could not read any text from this PDF.")
-    skills = clean_skills(extract_profile(text).get("skills", []))
-    skills = fix_skill_names(skills)
-    save_cv(user_id, cv_path, text, skills)
+    profile = extract_profile(text)
+    skills = fix_skill_names(clean_skills(profile.get("skills", [])))
+    # Years of experience and highest degree are used in the match score (matcher.py)
+    try:
+        years = max(0.0, float(profile.get("experience_years") or 0))
+    except (TypeError, ValueError):
+        years = None
+    degree = str(profile.get("highest_degree") or "").strip().lower()
+    degree = degree if degree in ("bachelor", "master", "doctoral") else None
+    save_cv(user_id, cv_path, text, skills, years, degree)
     return {"status": "saved", "user_id": user_id, "skills": skills}
 
 
@@ -216,19 +222,40 @@ def tracker_update(user_id: str, app_id: int, body: TrackerUpdate):
         fields["accepted"] = "no"
     update_application(app_id, **fields)
     return {"status": "updated", "application_id": app_id}
+# Readable names of the degree levels, for the "Other gaps" text
+DEGREE_NAME = {"bachelor": "a bachelor's degree", "master": "a master's degree", "doctoral": "a doctoral degree"}
+
+
+def other_gaps(posting, student):
+    """Gaps that are not skills: degree and years of work experience ([] if none)."""
+    from profile_client import DEGREE_RANK
+    gaps = []
+    need, have = posting.get("required_degree"), student["degree"]
+    if need in DEGREE_RANK and (have is None or DEGREE_RANK[have] < DEGREE_RANK[need]):
+        known = f" (you have {DEGREE_NAME[have]})" if have else ""
+        gaps.append(f"Needs {DEGREE_NAME[need]}{known}")
+    years, have_years = posting.get("required_years") or 0, student["years"]
+    if years and (have_years is None or have_years < years):
+        known = f" (you have {have_years:g})" if have_years is not None else ""
+        gaps.append(f"Needs {years:g} years of work experience{known}")
+    return gaps
+
 
 @app.get("/matches/{user_id}")
 def get_matches(user_id: str, limit: int = 3):
     """Return the best job matches in the shape the team frontend card expects."""
     from db import load_recommendations
+    from profile_client import student_facts
 
     def squash(name):
         # "Quality Control" and "QualityControl" both become "qualitycontrol"
         return re.sub(r"[^a-z0-9]", "", name.lower())
 
-    # Deadline of each posting, and the user's tracker status for each job title
-    deadlines = {p["job_posting_id"]: p["deadline"] for p in load_postings()}
+    # Every posting by id (deadline, degree and experience asked), and the user's tracker rows
+    postings = {p["job_posting_id"]: p for p in load_postings()}
     tracked = {r["title"]: r for r in load_tracker(user_id)}
+    # The student's degree and years of experience, for the "Other gaps"
+    student = student_facts(user_id)
 
     result = []
     for job in load_recommendations(user_id)[:limit]:
@@ -237,7 +264,8 @@ def get_matches(user_id: str, limit: int = 3):
         # Readable names (with spaces) come from the job's skill list
         matched = [s for s in skills if squash(s) not in missing_keys]
         missing = [s for s in skills if squash(s) in missing_keys]
-        deadline = deadlines.get(job["job_posting_id"])
+        posting = postings.get(job["job_posting_id"], {})
+        deadline = posting.get("deadline")
         row = tracked.get(job["title"])
         result.append({
             "id": str(job["job_posting_id"]),
@@ -247,6 +275,7 @@ def get_matches(user_id: str, limit: int = 3):
             "match": round(job["score"] * 100),
             "matchedSkills": matched,
             "missingSkills": missing,
+            "otherGaps": other_gaps(posting, student),
             "coverLetter": "",
             "status": row["status"] if row else None,
         })
@@ -257,16 +286,22 @@ def get_matches(user_id: str, limit: int = 3):
 
 @app.get("/profile/{user_id}")
 def get_profile(user_id: str):
-    """Return the saved job preferences of this user (empty values if none yet)."""
+    """Return the saved job preferences of this user.
+
+    If nothing is saved yet, pre-fill them from the shared student profile
+    (what the student entered at sign-up or in Settings). Saved preferences always win.
+    """
     from db import load_user_profile
     p = load_user_profile(user_id)
     if p is None:
-        return {"countries": [], "job_types": [], "work_mode": "any",
-                "target_title": "", "interests": [], "saved": False}
+        from profile_client import career_defaults
+        defaults = career_defaults(user_id)
+        # True only if the shared profile really gave us something to show
+        prefilled = bool(defaults["countries"] or defaults["job_types"] or defaults["target_title"])
+        return {**defaults, "saved": False, "from_student_profile": prefilled}
     return {"countries": p["countries"] or [], "job_types": p["job_types"] or [],
             "work_mode": p["work_mode"] or "any", "target_title": p["target_title"] or "",
-            "interests": p["interests"] or [], "saved": True}
-
+            "interests": p["interests"] or [], "saved": True, "from_student_profile": False}
 
 @app.get("/jobs/{user_id}")
 def search_jobs(user_id: str, q: str = "", limit: int = 50):
