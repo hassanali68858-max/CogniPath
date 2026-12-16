@@ -65,11 +65,15 @@ export function RecommendationsCard({ refreshKey, hasPrefs, finding }: { refresh
         <Sparkles size={18} className="muted" />
         <div className="grow">
           <h2>Events picked for you</h2>
-          <p>Scored against your preferences. Only strong matches can go to the Planner.</p>
+          <p>Scored against your preferences. Only recommended events can go to the Planner.</p>
         </div>
       </div>
 
-      {finding && <p className="field-hint">Reading the catalog and scoring events. This can take up to a minute.</p>}
+      {finding && (
+        <p className="small" style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px" }} role="status">
+          <Loader2 size={14} className="spin" /> Finding events for you… This can take 1–2 minutes.
+        </p>
+      )}
       {rows === null && <p className="muted">Loading…</p>}
       {rows?.length === 0 && !finding && (
         <div className="empty">
@@ -78,7 +82,7 @@ export function RecommendationsCard({ refreshKey, hasPrefs, finding }: { refresh
         </div>
       )}
 
-      <div style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "grid", gap: 10, opacity: finding ? 0.55 : 1 }} aria-busy={finding}>
         {rows?.map((r) => (
           <article key={r.id} className="card" style={{ margin: 0, padding: 14 }}>
             <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
@@ -86,7 +90,7 @@ export function RecommendationsCard({ refreshKey, hasPrefs, finding }: { refresh
                 <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
                   <b>{r.event.title}</b>
                   <span className={`agent-badge ${r.decision === "recommend" ? "event" : "user"}`}>
-                    {r.decision === "recommend" ? "Strong match" : "Maybe"} · {Math.round(r.score * 100)}%
+                    {r.decision === "recommend" ? "Recommended" : "Worth a look"} · {Math.round(r.score * 100)}% match
                   </span>
                   {r.delivery_status === "published" && (
                     <span className="agent-badge tutor">
@@ -128,7 +132,7 @@ export function RecommendationsCard({ refreshKey, hasPrefs, finding }: { refresh
         <div className="row" style={{ marginTop: 14 }}>
           <button className="btn primary" onClick={() => send()} disabled={sending !== null}>
             {sending === "all" ? <Loader2 size={16} className="spin" /> : <CalendarPlus size={16} />}
-            Send all {sendable.length} strong matches to my planner
+            Send all {sendable.length} recommended events to my planner
           </button>
         </div>
       )}

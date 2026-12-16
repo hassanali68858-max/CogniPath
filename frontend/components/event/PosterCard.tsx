@@ -10,7 +10,7 @@ import { useUser } from "@/components/UserProvider";
 import { type PosterResult, eventApi } from "@/lib/event";
 
 /** Photo of a notice board or poster: the agent reads the events on it and scores them for you. */
-export function PosterCard({ onDone, onResult, hasPrefs }: { onDone: () => void; onResult: (r: PosterResult | null) => void; hasPrefs: boolean }) {
+export function PosterCard({ onDone, onResult, hasPrefs }: { onDone: (shared: boolean) => void; onResult: (r: PosterResult | null) => void; hasPrefs: boolean }) {
   const { userId } = useUser();
   const toast = useToast();
   const [file, setFile] = useState<File | null>(null);
@@ -27,7 +27,7 @@ export function PosterCard({ onDone, onResult, hasPrefs }: { onDone: () => void;
       onResult(r);
       const fit = r.events.filter((e) => e.decision === "recommend" || e.decision === "consider").length;
       toast("success", "Poster read", `${r.extracted_count} events found, ${fit} fit you.`);
-      onDone();
+      onDone(share); // shared events are saved in the catalog, so "All events" must be read again
     } catch (e) {
       toast("error", "Could not read the poster", errorText(e));
     } finally {
@@ -60,6 +60,9 @@ export function PosterCard({ onDone, onResult, hasPrefs }: { onDone: () => void;
 
       <div style={{ marginTop: 12 }}>
         <Switch checked={share} onChange={setShare} label="Share Globally" />
+        <p className="field-hint" style={{ marginTop: 6 }}>
+          On: the events are added to the event list for everyone. Off: only your own matches are kept, privately.
+        </p>
       </div>
 
       <div className="row" style={{ marginTop: 14 }}>
@@ -69,6 +72,14 @@ export function PosterCard({ onDone, onResult, hasPrefs }: { onDone: () => void;
         </button>
         {!hasPrefs && <span className="field-hint">Your event preferences are being set up from your profile. One moment.</span>}
       </div>
+      {busy && (
+        <p className="small" role="status" style={{ display: "flex", alignItems: "flex-start", gap: 8, margin: "12px 0 0" }}>
+          <Loader2 size={14} className="spin" style={{ flex: "none", marginTop: 2 }} />
+          {mode === "slow"
+            ? "Reading your poster thoroughly. This takes about 10 minutes. Please keep this page open and don't close the tab."
+            : "Reading your poster. This usually takes about a minute."}
+        </p>
+      )}
     </section>
   );
 }

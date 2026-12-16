@@ -5,14 +5,18 @@ import Link from 'next/link';
 import { ArrowRight, MapPin, Ticket } from 'lucide-react';
 
 import { useUser } from '@/components/UserProvider';
-import { eventApi, type Recommendation } from '@/lib/event';
+import { eventApi, isUpcoming, type EventInfo, type Recommendation } from '@/lib/event';
 
 const card = 'rounded-2xl bg-white p-6 ring-1 ring-slate-900/5';
 
-const when = (r: Recommendation) =>
-  r.event.start
-    ? new Date(r.event.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-    : r.event.time_note || 'Time not given';
+const whenOf = (e: EventInfo) =>
+  e.start
+    ? new Date(e.start).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : e.time_note || 'Time not given';
+const when = (r: Recommendation) => whenOf(r.event);
+const placeOf = (e: EventInfo) => (e.online ? 'Online' : [e.venue, e.city].filter(Boolean).join(', ') || 'Place not given');
+
+const COMING = 5; // events listed under "Coming up"
 
 /** The best events the Event Agent found for this student (social goal, green). */
 export default function EventMatchesLive() {
@@ -20,6 +24,25 @@ export default function EventMatchesLive() {
   const [state, setState] = useState<'loading' | 'ready' | 'nosetup' | 'error'>('loading');
   const [rows, setRows] = useState<Recommendation[]>([]);
   const [error, setError] = useState('');
+  // The next few events in the whole list, with how many there are in total. The server cannot sort by date,
+  // so this reads one page of 200 and keeps the soonest upcoming ones.
+  const [coming, setComing] = useState<{ total: number; events: { id: string; event: EventInfo }[] } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    eventApi.catalog(200, 0).then(
+      (p) => {
+        if (cancelled) return;
+        const next = p.events
+          .filter(({ event }) => isUpcoming(event) && !!event.start)
+          .sort((a, b) => (a.event.start ?? '').localeCompare(b.event.start ?? ''))
+          .slice(0, COMING);
+        setComing({ total: p.total, events: next });
+      },
+      () => !cancelled && setComing(null),
+    );
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +81,7 @@ export default function EventMatchesLive() {
       )}
       {state === 'ready' && rows.length === 0 && (
         <p className="mt-4 text-sm text-slate-600">
-          No strong matches yet. <Link href="/events" className="font-medium text-green-700 hover:underline">Find events</Link>
+          No recommended events yet. <Link href="/events" className="font-medium text-green-700 hover:underline">Find events</Link>
         </p>
       )}
       {state === 'ready' && rows.length > 0 && (
@@ -74,6 +97,26 @@ export default function EventMatchesLive() {
             </li>
           ))}
         </ul>
+      )}
+
+      {coming && coming.events.length > 0 && (
+        <div className="mt-5 pt-4" style={{ borderTop: '1px solid var(--border)' }}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Coming up</p>
+          <ul className="mt-2 space-y-2">
+            {coming.events.map(({ id, event: e }) => (
+              <li key={id} className="text-sm">
+                <p className="font-medium">{e.title}</p>
+                <p className="flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+                  <span>{whenOf(e)}</span>
+                  <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{placeOf(e)}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+          <Link href="/events" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-green-700 hover:underline">
+            See all events{coming.total ? ` (${coming.total})` : ''} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       )}
     </div>
   );
