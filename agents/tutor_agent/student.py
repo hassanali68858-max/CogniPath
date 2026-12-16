@@ -74,6 +74,7 @@ class StudentProfile(BaseModel):
     study_start: date  # Sisu
     target_graduation: date  # student
     completed: list[CourseAttainment] = Field(default_factory=list)  # Sisu
+    other_credits: float = Field(0.0, ge=0)  # Sisu: completed credits from courses the catalog does not list
     enrolled: list[Enrollment] = Field(default_factory=list)  # Sisu
     planned: list[str] = Field(default_factory=list)  # Sisu: course codes in the study plan, not yet taken
     interests: list[str] = Field(default_factory=list)  # student: lower-case tags, e.g. "knowledge-graphs"
@@ -102,4 +103,4 @@ class StudentProfile(BaseModel):
 
     @property
     def completed_credits(self) -> float:
-        return sum(c.credits for c in self.completed)
+        return sum(c.credits for c in self.completed) + self.other_credits

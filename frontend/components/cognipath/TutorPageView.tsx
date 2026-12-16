@@ -1,13 +1,23 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { GraduationCap, Loader2, MessageSquare, Pencil, Route, Send, BookOpen } from 'lucide-react';
+import { CalendarDays, GraduationCap, Loader2, MessageSquare, Pencil, Route, Send, BookOpen } from 'lucide-react';
 
 import { useUser } from '@/components/UserProvider';
 import { tutorApi, type TopicStatus, type TutorContext, type TutorReport } from '@/lib/cognipath/tutor-api';
 import TutorQuizModal from './TutorQuizModal';
 import TutorStudySetup from './TutorStudySetup';
-import { Credits, Forums, NextCourses, PracticeTopics, SendToPlanner, StatusPill, Warnings, fmtDay } from './TutorProgressCard';
+import {
+  Credits,
+  Forums,
+  NextCourses,
+  Opportunities,
+  PracticeTopics,
+  StatusPill,
+  Warnings,
+  fmtDay,
+  sendToPlannerAutomatically,
+} from './TutorProgressCard';
 
 /** The Tutor page, built like the Career and Event pages: a header, four numbers, then cards in a grid. */
 export default function TutorPageView() {
@@ -18,6 +28,7 @@ export default function TutorPageView() {
   const [quizTopic, setQuizTopic] = useState<TopicStatus | null>(null);
   const [quizLength, setQuizLength] = useState(5);
   const [editingStudies, setEditingStudies] = useState(false);
+  const [plannerSync, setPlannerSync] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -29,6 +40,7 @@ export default function TutorPageView() {
     try {
       setReport(await tutorApi.report(context));
       setError(null);
+      sendToPlannerAutomatically(context).then(setPlannerSync);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -46,6 +58,7 @@ export default function TutorPageView() {
   const topicsDue = report ? report.topics.filter((t) => t.level !== 'strong').length : 0;
   const suggestions = report?.proposals.length ?? 0;
   const forums = report?.forums ?? [];
+  const opportunities = report?.opportunities ?? [];
 
   return (
     <>
@@ -56,7 +69,7 @@ export default function TutorPageView() {
         <div>
           <span className="eyebrow">Tutor Agent</span>
           <h1>Your studies</h1>
-          <p>Credits and pace, next courses, and practice quizzes. Send study sessions to your planner.</p>
+          <p>Credits and pace, next courses, practice quizzes, and schools and exchanges. Suggestions go to your planner automatically.</p>
         </div>
       </div>
 
@@ -93,7 +106,7 @@ export default function TutorPageView() {
             </div>
             <div className="tutor-stat accent">
               <b>{suggestions}</b>
-              <span>Ready for the Planner</span>
+              <span>Sent to the Planner</span>
             </div>
           </div>
 
@@ -147,6 +160,19 @@ export default function TutorPageView() {
             <NextCourses bare context={context} />
           </section>
 
+          {opportunities.length > 0 && (
+            <section className="card tutor-flat" style={{ marginTop: 16 }} aria-label="Schools and exchanges">
+              <div className="card-head">
+                <CalendarDays size={18} className="muted" />
+                <div className="grow">
+                  <h2>Schools and exchanges for you</h2>
+                  <p>Summer and winter schools from JYU Sisu, and Erasmus+ exchanges from JYU Mobility-Online.</p>
+                </div>
+              </div>
+              <Opportunities bare opportunities={opportunities} />
+            </section>
+          )}
+
           <div className="grid two" style={{ marginTop: 16 }}>
             {forums.length > 0 && (
               <section className="card tutor-flat" aria-label="Communities">
@@ -165,10 +191,10 @@ export default function TutorPageView() {
                 <Send size={18} className="muted" />
                 <div className="grow">
                   <h2>Study time in your planner</h2>
-                  <p>Turn the Tutor's suggestions into study sessions in your calendar.</p>
+                  <p>The Tutor sends its suggestions to the Planner, which decides what fits your week.</p>
                 </div>
               </div>
-              <SendToPlanner bare context={context} count={suggestions} onSent={load} />
+              <p className="text-xs text-slate-600" role="status">{plannerSync ?? 'Sending the suggestions to the Planner…'}</p>
             </section>
           </div>
 

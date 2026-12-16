@@ -32,15 +32,7 @@ def build_progress_report(profile: StudentProfile, context: TutorContext) -> Pro
 
     warnings = _missing_mandatory(profile, programme, catalog) + _missing_prerequisites(profile, catalog)
     if status == ProgressStatus.AT_RISK:
-        warnings.append(
-            ProgressWarning(
-                kind=WarningKind.BEHIND_PACE,
-                message=(
-                    f"You need {pace:.0f} ECTS per year to graduate by {profile.target_graduation:%b %Y}, "
-                    f"but full-time study is {FULL_TIME_CREDITS_PER_YEAR:.0f} ECTS per year."
-                ),
-            )
-        )
+        warnings.append(_behind_pace(profile, programme, pace))
 
     return ProgressReport(
         user_id=profile.user_id,
@@ -81,6 +73,9 @@ def module_progress(profile: StudentProfile, programme: DegreeProgramme, catalog
         course = catalog.courses_by_code.get(attainment.code)
         if course is not None:
             done[course.module_id] = done.get(course.module_id, 0.0) + attainment.credits
+    if len(programme.modules) == 1:  # only then do credits from unlisted courses belong to a known module
+        only = programme.modules[0].id
+        done[only] = done.get(only, 0.0) + profile.other_credits
     return [
         ModuleProgress(
             module_id=m.id,
@@ -104,6 +99,19 @@ def required_pace(profile: StudentProfile, programme: DegreeProgramme, today: da
         return 0.0
     days_left = max(1, (profile.target_graduation - today).days)
     return remaining / (days_left / DAYS_PER_YEAR)
+
+
+def _behind_pace(profile: StudentProfile, programme: DegreeProgramme, pace: float) -> ProgressWarning:
+    done = profile.completed_credits
+    missing = programme.total_credits - done
+    return ProgressWarning(
+        kind=WarningKind.BEHIND_PACE,
+        message=(
+            f"You have {done:.0f} of {programme.total_credits:.0f} ECTS and need {missing:.0f} more by "
+            f"{profile.target_graduation:%b %Y}, which is {pace:.0f} ECTS per year while full-time study "
+            f"is {FULL_TIME_CREDITS_PER_YEAR:.0f} ECTS per year."
+        ),
+    )
 
 
 def _missing_mandatory(profile: StudentProfile, programme: DegreeProgramme, catalog: Catalog) -> list[ProgressWarning]:

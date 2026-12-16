@@ -105,7 +105,7 @@ export function AboutSection({ profile, onChange }: SectionProps) {
         <input id="display_name" className={inputClass} value={profile.display_name} onChange={(e) => onChange({ ...profile, display_name: e.target.value })} />
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="City" htmlFor="city" hint="Used to keep events within reach." optional>
+        <Field label="City" htmlFor="city" optional>
           <input id="city" className={inputClass} value={profile.city} onChange={(e) => onChange({ ...profile, city: e.target.value })} />
         </Field>
         <Field label="Country" htmlFor="country" required>
@@ -126,25 +126,11 @@ export function StudiesSection({ profile, onChange }: SectionProps) {
   const set = (patch: Partial<StudentProfile['studies']>) => onChange({ ...profile, studies: { ...s, ...patch } });
   return (
     <div className="space-y-5">
-      <Field label="Degree level" hint="So a master’s student is not offered bachelor courses." required>
-        <div role="radiogroup" aria-label="Degree level" className="grid gap-2 sm:grid-cols-2">
-          {DEGREES.map(([k, title, text]) => (
-            <button key={k} type="button" role="radio" aria-checked={s.degree_level === k} onClick={() => set({ degree_level: k })}
-              className={cn('rounded-xl border px-4 py-3 text-left transition-colors', s.degree_level === k ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white hover:border-slate-500')}>
-              <span className="flex flex-col gap-1">
-  <span className="text-sm font-semibold leading-5">{title}</span>
-  <span
-    className={cn(
-      'text-xs leading-5',
-      s.degree_level === k ? 'text-slate-300' : 'text-slate-500',
-    )}
-  >
-    {text}
-  </span>
-</span>
-            </button>
-          ))}
-        </div>
+      <Field label="Degree level" htmlFor="degree" hint="So a master’s student is not offered bachelor courses." required>
+        <select id="degree" className={inputClass} value={s.degree_level ?? ''} onChange={(e) => set({ degree_level: (e.target.value || null) as DegreeLevel | null })}>
+          <option value="">Choose your degree level</option>
+          {DEGREES.map(([k, title, text]) => <option key={k} value={k}>{title} · {text}</option>)}
+        </select>
       </Field>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Programme" htmlFor="programme" optional><input id="programme" className={inputClass} value={s.programme} placeholder="Information Technology" onChange={(e) => set({ programme: e.target.value })} /></Field>

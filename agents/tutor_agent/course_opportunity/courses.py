@@ -22,7 +22,6 @@ VALUE_IN_PLAN = 0.9
 VALUE_MANDATORY = 0.9
 VALUE_PREREQUISITE = 0.8
 VALUE_MODULE_GAP = 0.6
-MAX_COURSE_RECOMMENDATIONS = 4
 REGISTRATION_MIN = 30
 
 
@@ -56,7 +55,7 @@ def recommend_courses(profile: StudentProfile, context: TutorContext) -> list[Ac
             candidates.append(_Candidate(course, offering, score, reasons))
 
     candidates.sort(key=lambda c: (-c.score, c.course.code))
-    return [_registration_proposal(c, profile, context) for c in candidates[:MAX_COURSE_RECOMMENDATIONS]]
+    return [_registration_proposal(c, profile, context) for c in candidates]
 
 
 def upcoming_courses(profile: StudentProfile, catalog: Catalog, today: date) -> list[UpcomingCourse]:

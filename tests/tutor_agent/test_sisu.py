@@ -3,11 +3,13 @@ from datetime import date
 import httpx
 import pytest
 
+from agents.tutor_agent.catalog import OpportunityKind, OpportunitySource
 from agents.tutor_agent.course_opportunity import upcoming_courses
-from agents.tutor_agent.sisu import KoriClient, catalog_from_env, sync_catalog
+from agents.tutor_agent.sisu import SCHOOL_KINDS, KoriClient, catalog_from_env, sync_catalog
 
 LINKS = {"COG2500": "ITKA2004", "COG2300": "TIES4910"}
 DATABASES = {
+    "id": "otm-db",
     "code": "ITKA2004",
     "name": "Databases and data management",
     "credits": {"min": 5, "max": 5},
@@ -24,6 +26,29 @@ EXAM = {
     **LECTURES,
     "courseUnitRealisationTypeUrn": "urn:code:course-unit-realisation-type:exam-exam",
     "activityPeriod": {"startDate": "2027-03-25", "endDate": "2027-03-26"},
+}
+SPORT_SUMMER_SCHOOL = {
+    "id": "otm-sport",
+    "code": "LYTA2002",
+    "name": "International Summer School in Sport Event Management",
+    "credits": {"min": 4, "max": 4},
+    "assessmentItemIds": ["item-sport"],
+    "attainmentLanguageUrns": ["urn:code:language:en"],
+}
+PHOTONICS_WINTER_SCHOOL = {
+    "id": "otm-photonics",
+    "code": "RADS2210",
+    "name": "RADMEP+ Winter School of Photonics",
+    "credits": {"min": 4, "max": 4},
+    "assessmentItemIds": [],
+    "attainmentLanguageUrns": ["urn:code:language:en"],
+}
+CONFERENCES = {**PHOTONICS_WINTER_SCHOOL, "code": "FYSJ9920", "name": "Scientific Conferences and Schools"}
+SUMMER_TEACHING = {
+    **LECTURES,
+    "activityPeriod": {"startDate": "2027-06-07", "endDate": "2027-06-12"},
+    "enrolmentPeriod": {"startDateTime": "2027-03-01T00:00:00", "endDateTime": "2027-05-01T00:00:00"},
+    "teachingLanguageUrn": "urn:code:language:en",
 }
 
 
@@ -63,6 +88,53 @@ def test_the_seed_catalog_is_kept_when_sisu_cannot_be_reached(catalog):
     assert sorted(synced.unavailable) == sorted(LINKS)
 
 
+def test_sisu_schools_replace_the_seed_schools_and_other_opportunities_stay(catalog):
+    synced = sync_catalog(catalog, LINKS, _kori(_fake_kori()))
+
+    schools = {o.id: o for o in synced.catalog.opportunities if o.kind in SCHOOL_KINDS}
+    others = [o for o in synced.catalog.opportunities if o.kind not in SCHOOL_KINDS]
+    assert set(schools) == {"sisu-lyta2002", "sisu-rads2210"}
+    assert all(o.source == OpportunitySource.SISU for o in schools.values())
+    assert others == [o for o in catalog.opportunities if o.kind not in SCHOOL_KINDS]
+
+
+def test_a_sisu_school_takes_its_dates_link_and_name_tags_from_sisu(catalog):
+    synced = sync_catalog(catalog, LINKS, _kori(_fake_kori()))
+    school = next(o for o in synced.catalog.opportunities if o.id == "sisu-lyta2002")
+
+    assert (school.kind, school.provider, school.credits, school.language) == (
+        OpportunityKind.SUMMER_SCHOOL,
+        "University of Jyväskylä",
+        4,
+        "en",
+    )
+    assert (school.start, school.end, school.application_deadline) == (
+        date(2027, 6, 7),
+        date(2027, 6, 11),
+        date(2027, 4, 30),
+    )
+    assert str(school.url) == "https://sisu.example/student/courseunit/otm-sport/brochure"
+    assert school.tags == ["event", "management", "sport"]
+
+
+def test_a_sisu_school_without_published_teaching_has_no_dates_yet(catalog):
+    synced = sync_catalog(catalog, LINKS, _kori(_fake_kori()))
+    school = next(o for o in synced.catalog.opportunities if o.id == "sisu-rads2210")
+
+    assert school.kind == OpportunityKind.WINTER_SCHOOL
+    assert (school.start, school.end, school.application_deadline) == (None, None, None)
+
+
+def test_no_schools_are_shown_when_sisu_cannot_be_reached(catalog):
+    def refuse(request):
+        raise httpx.ConnectError("connection refused", request=request)
+
+    synced = sync_catalog(catalog, LINKS, _kori(refuse))
+
+    assert not [o for o in synced.catalog.opportunities if o.kind in SCHOOL_KINDS]
+    assert any(o.kind == OpportunityKind.ERASMUS for o in synced.catalog.opportunities)
+
+
 def test_the_seed_catalog_is_the_default_source(catalog):
     source = catalog_from_env({})
 
@@ -91,14 +163,20 @@ def _kori(handler) -> KoriClient:
 
 
 def _fake_kori():
-    """Kori with one course, ITKA2004, that has a lecture course and an exam."""
+    """Kori with the course ITKA2004 (lectures and an exam), a dated summer school and an undated winter school."""
+    search = {
+        "ITKA2004": [DATABASES],
+        "summer school": [SPORT_SUMMER_SCHOOL],
+        "winter school": [PHOTONICS_WINTER_SCHOOL],
+        "kesäkoulu": [CONFERENCES],
+    }
+    realisations = {"item-db": [LECTURES, EXAM], "item-sport": [SUMMER_TEACHING]}
 
     def handle(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/kori/api/course-unit-search":
-            query = request.url.params["fullTextQuery"]
-            return httpx.Response(200, json={"searchResults": [DATABASES] if query == "ITKA2004" else []})
+            return httpx.Response(200, json={"searchResults": search.get(request.url.params["fullTextQuery"], [])})
         if request.url.path == "/kori/api/course-unit-realisations/published":
-            return httpx.Response(200, json=[LECTURES, EXAM])
+            return httpx.Response(200, json=realisations[request.url.params["assessmentItemId"]])
         return httpx.Response(404)
 
     return handle

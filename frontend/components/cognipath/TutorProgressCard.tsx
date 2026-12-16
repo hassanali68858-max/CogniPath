@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, ExternalLink, Loader2, RefreshCw, Save, Send, Users } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarDays, CheckCircle2, ExternalLink, Loader2, RefreshCw, Save, Users } from 'lucide-react';
 import {
   tutorApi,
   type CatalogOptions,
   type CatalogSource,
   type ForumLink,
+  type OpportunityLink,
   type TopicStatus,
   type TutorContext,
   type TutorReport,
@@ -31,6 +32,7 @@ export default function TutorProgressCard({ className }: { className?: string })
   const [quizTopic, setQuizTopic] = useState<TopicStatus | null>(null);
   const [quizLength, setQuizLength] = useState(5);
   const [editingStudies, setEditingStudies] = useState(false);
+  const [plannerSync, setPlannerSync] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -42,6 +44,7 @@ export default function TutorProgressCard({ className }: { className?: string })
     try {
       setReport(await tutorApi.report(context));
       setError(null);
+      sendToPlannerAutomatically(context).then(setPlannerSync);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -89,8 +92,9 @@ export default function TutorProgressCard({ className }: { className?: string })
             onQuiz={(t, n) => { setQuizLength(n); setQuizTopic(t); }}
             onProfileChanged={load}
           />
+          <Opportunities opportunities={report.opportunities ?? []} />
           <Forums forums={report.forums ?? []} />
-          <SendToPlanner context={context} count={report.proposals.length} onSent={load} />
+          {plannerSync && <p role="status" className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-600">{plannerSync}</p>}
           {quizTopic && <TutorQuizModal topic={quizTopic} context={context} questions={quizLength} onGraded={load} onClose={closeQuiz} />}
         </>
       )}
@@ -186,10 +190,9 @@ function SourceBadge({ source }: { source: CatalogSource }) {
   if (source.source === 'seed') {
     return <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Demo course data</span>;
   }
-  const count = Object.keys(source.linked).length;
   return (
     <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-medium text-green-800" title={source.url ?? undefined}>
-      Live from JYU Sisu · {count} courses
+      Live from JYU Sisu
     </span>
   );
 }
@@ -300,7 +303,11 @@ function CurrentCoursesPicker({ userId, profile, currentCourses, onSaved }: { us
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  useEffect(() => { tutorApi.catalogOptions().then(setOptions, (e: Error) => setError(e.message)); }, []);
+  useEffect(() => {
+    tutorApi.studies(userId)
+      .then((s) => tutorApi.catalogOptions({ programmeId: s?.programme_id }))
+      .then(setOptions, (e: Error) => setError(e.message));
+  }, [userId]);
   useEffect(() => { setPicked(currentCourses); }, [currentCourses.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save() {
@@ -325,7 +332,7 @@ function CurrentCoursesPicker({ userId, profile, currentCourses, onSaved }: { us
       <p className="text-sm font-semibold text-slate-900">Which courses do you take now?</p>
       <p className="mt-1 text-xs text-slate-600">
         Quizzes are made for the courses you are taking now. Tick them and the topics appear here.
-        Not every course has quiz topics yet (in the demo catalog: TIES4570 and COG1010).
+        Not every course has quiz topics yet (so far TIES4570 and COG1010).
       </p>
       {!options && !error && <Loader2 className="mt-3 h-4 w-4 animate-spin text-blue-500" aria-label="Loading courses" />}
       {options && (
@@ -352,6 +359,41 @@ function CurrentCoursesPicker({ userId, profile, currentCourses, onSaved }: { us
   );
 }
 
+const OPPORTUNITY_SOURCES: Record<OpportunityLink['source'], string> = {
+  demo: 'Demo data',
+  sisu: 'Live from JYU Sisu',
+  mobility_online: 'Live from JYU Mobility-Online',
+};
+
+/** Summer and winter schools and Erasmus exchanges open to the student; those with a deadline also go to the Planner. */
+export function Opportunities({ opportunities, bare }: { opportunities: OpportunityLink[]; bare?: boolean }) {
+  if (!opportunities.length) return null;
+  return (
+    <div className={bare ? '' : 'mt-5 border-t border-slate-100 pt-4'}>
+      {!bare && <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><CalendarDays className="h-4 w-4 text-blue-600" />Schools and exchanges for you</h3>}
+      <ul className="mt-2 list-none space-y-2 pl-0">
+        {opportunities.map((o) => (
+          <li key={o.title} className="rounded-xl bg-slate-50 px-3 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {o.url ? (
+                <a href={o.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--link)' }} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">
+                  {o.title} <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <p className="text-sm font-medium text-slate-800">{o.title}</p>
+              )}
+              <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', o.source === 'demo' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>
+                {OPPORTUNITY_SOURCES[o.source]}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">{o.reason}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** Forums and communities the Tutor found for the student's courses and interests (not scheduled by the Planner). */
 export function Forums({ forums, bare }: { forums: ForumLink[]; bare?: boolean }) {
   if (!forums.length) return null;
@@ -374,32 +416,17 @@ export function Forums({ forums, bare }: { forums: ForumLink[]; bare?: boolean }
   );
 }
 
-export function SendToPlanner({ context, count, onSent, bare }: { context: TutorContext; count: number; onSent: () => void; bare?: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  async function send() {
-    setBusy(true);
-    try {
-      const r = await tutorApi.sendToPlanner(context);
-      const withdrawn = r.withdrawn.length ? ` and withdrew ${r.withdrawn.length} that are no longer needed` : '';
-      setMessage(`Sent ${r.stored} suggestions to the Planner${withdrawn}.`);
-      onSent();
-    } catch (e) {
-      setMessage(`Could not send to the Planner: ${(e as Error).message}`);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-3', !bare && 'mt-5 border-t border-slate-100 pt-4')}>
-      <p className="text-xs text-slate-600" role="status">{message ?? `${count} Tutor suggestions are ready for the Planner.`}</p>
-      <button onClick={send} disabled={busy || !count} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
-        {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Send to Planner
-      </button>
-    </div>
+/** Sends the Tutor's suggestions to the Planner, like the other agents do after each run; resolves to a status line. */
+export function sendToPlannerAutomatically(context: TutorContext): Promise<string> {
+  return tutorApi.sendToPlanner(context).then(
+    (r) => plannerSyncMessage(r.stored, r.withdrawn.length),
+    (e: Error) => `Could not send the suggestions to the Planner: ${e.message}`,
   );
+}
+
+function plannerSyncMessage(stored: number, withdrawn: number): string {
+  const dropped = withdrawn ? `, and withdrew ${withdrawn} that are no longer needed` : '';
+  return `${stored} Tutor suggestions went to the Planner automatically${dropped}. The Planner decides what to schedule.`;
 }
 
 /** All topics: weak first (weakest first), then untested, then strong ones (soonest refresh first). */

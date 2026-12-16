@@ -1,9 +1,10 @@
 "use client";
 
 import { addDays, datePart, minutesOfDay, timePart, weekday } from "@/lib/format";
+import { SOURCE_LABELS } from "@/lib/cognipath/theme";
 import type { BusyBlock, PlanItem } from "@/lib/types";
 
-const PX_PER_MIN = 0.78;
+const PX_PER_MIN = 1.15; // 30 minutes = about 34 px, enough for a title line and a time line
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 type Props = {
@@ -28,6 +29,7 @@ type Block = {
   cls: string;
   itemId?: string;
   tag?: string;
+  source?: string; // which agent suggested it, shown in the hover text
 };
 
 /** One week: days as columns, hours as rows; plan sessions and busy time as blocks. */
@@ -55,6 +57,7 @@ export function WeekCalendar({ horizonStart, days, week, items, busy, fromHour, 
         cls: `${it.source_agents[0] ?? "user"} ${it.decision}${selected === it.item_id ? " selected" : ""}`,
         itemId: it.item_id,
         tag: tags?.[it.proposal_id],
+        source: it.source_agents.map((a) => (SOURCE_LABELS as Record<string, string>)[a] ?? a).join(" and "),
       })),
     ),
   ];
@@ -97,19 +100,25 @@ export function WeekCalendar({ horizonStart, days, week, items, busy, fromHour, 
                 .map((b) => {
                   const top = Math.max(0, (minutesOfDay(b.start) - firstMin) * PX_PER_MIN);
                   const bottom = Math.min(height, (minutesOfDay(b.end) - firstMin) * PX_PER_MIN);
-                  const short = bottom - top < 34;
+                  const tagEl = b.tag ? <span className={`tag ${b.tag.toLowerCase()}`}>{b.tag}</span> : null;
+                  const h = bottom - top;
+                  const short = h < 30; // under about 25 minutes: title only
+                  const compact = h < 50; // under about 45 minutes: one-line title, time under it
                   return (
                     <div
                       key={b.key}
-                      className={`block ${b.cls}`}
+                      className={`block ${b.cls}${short ? " short" : ""}${compact ? " compact" : ""}`}
                       style={{ top, height: Math.max(16, bottom - top - 2) }}
-                      title={`${timePart(b.start)}–${timePart(b.end)} · ${b.label}`}
+                      title={`${b.label} · ${timePart(b.start)}–${timePart(b.end)}${b.source ? ` · ${b.source}` : ""}${b.tag ? ` · ${b.tag}` : ""}`}
                       onClick={() => b.itemId && onSelect?.(b.itemId)}
                     >
-                      {b.tag && <span className="tag">{b.tag}</span>}
-                      <b>{b.label}</b>
+                      <b>
+                        {(!compact || short) && tagEl}
+                        {b.label}
+                      </b>
                       {!short && (
                         <span className="t">
+                          {compact && tagEl}
                           {timePart(b.start)}–{timePart(b.end)}
                         </span>
                       )}

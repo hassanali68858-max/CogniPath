@@ -39,8 +39,8 @@ export default function SignUpPage() {
   return (
     <AuthShell title="Create your account" subtitle="One account for study, career and social planning." footer={<>Already have an account? <Link href="/login">Log in</Link></>}>
       <form className="acct-form" onSubmit={submit}>
-        <p className="acct-hint" style={{ margin: 0 }}>Fields marked <span className="req-mark" style={{ marginLeft: 0 }}>*</span> are required.</p>
-        <Field label="Name" htmlFor="name" optional><input id="name" autoComplete="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        {/* <p className="acct-hint" style={{ margin: 0 }}>Fields marked <span className="req-mark" style={{ marginLeft: 0 }}>*</span> are required.</p> */}
+        <Field label="Name" htmlFor="name" required><input id="name" autoComplete="name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <Field label="Email" htmlFor="email" required><input id="email" type="email" autoComplete="email" required className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="Password" htmlFor="password" hint="At least 8 characters." required><PasswordInput id="password" autoComplete="new-password" required value={password} onChange={setPassword} /></Field>
         <Field label="Repeat password" htmlFor="again" required><PasswordInput id="again" autoComplete="new-password" required value={again} onChange={setAgain} /></Field>
