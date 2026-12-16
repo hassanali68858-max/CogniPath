@@ -22,8 +22,8 @@ def client():
 def test_seed_plan_and_reset(client):
     info = client.get("/demo/info").json()
     r = client.post("/demo/seed")
-    # 13 mock Event/Career + 19 from the real Tutor Agent + 9 from the real Career Agent
-    assert r.status_code == 200 and r.json()["proposals"] == 41
+    # 13 mock Event/Career + 21 from the real Tutor Agent + 9 from the real Career Agent
+    assert r.status_code == 200 and r.json()["proposals"] == 43
 
     r = client.post(
         "/planner/runs",
@@ -38,7 +38,7 @@ def test_seed_plan_and_reset(client):
 
 def test_seeded_tutor_proposals_are_never_already_past(client):
     client.post("/demo/seed")
-    later = date(2026, 12, 5)  # after the 1 Dec summer school deadline
+    later = date(2026, 12, 23)  # after the 22 Dec summer school deadline
     client.app.dependency_overrides[tutor_today] = lambda: later
     client.post("/demo/seed")
 

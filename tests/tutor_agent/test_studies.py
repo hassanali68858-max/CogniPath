@@ -30,6 +30,20 @@ def test_the_shared_profile_fills_interests_courses_and_graduation(catalog):
     assert student.completed_credits == 5 and student.planned == ["COG2100"]
 
 
+def test_credits_so_far_beyond_the_ticked_courses_count_as_other_credits(catalog):
+    with_total = SETUP.model_copy(update={"credits_so_far": 95})
+
+    student = student_from_setup("u_1", with_total, None, catalog, load_sisu_links())
+
+    assert (student.other_credits, student.completed_credits) == (90, 95)
+
+
+def test_credits_so_far_below_the_ticked_courses_add_nothing(catalog):
+    student = student_from_setup("u_1", SETUP.model_copy(update={"credits_so_far": 2}), None, catalog, {})
+
+    assert (student.other_credits, student.completed_credits) == (0, 5)
+
+
 def test_without_consent_the_shared_profile_is_not_used(catalog):
     shared = _shared().model_copy(update={"consents": Consents(personalised_suggestions=False)})
 

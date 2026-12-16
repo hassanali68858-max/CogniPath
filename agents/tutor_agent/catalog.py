@@ -1,7 +1,8 @@
 """Shared study data the Tutor Agent reads: degree rules, courses, opportunities, topic graph.
 
-The same catalog serves every student. It comes from ``data/seed/tutor/`` (see ``seed.py``);
-``sisu.py`` can replace the course data with live data from JYU Sisu.
+The catalog comes from ``data/seed/tutor/`` (see ``seed.py``); ``sisu.py`` can replace its data
+with live JYU data. Students of a Sisu programme get a catalog of that programme's own courses
+(see ``sisu_programmes.py``).
 """
 
 from __future__ import annotations
@@ -63,6 +64,11 @@ class Module(BaseModel):
     mandatory: list[str] = Field(default_factory=list)  # course codes
 
 
+class DegreeLevel(str, Enum):
+    BACHELOR = "bachelor"
+    MASTER = "master"
+
+
 class DegreeProgramme(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -70,6 +76,8 @@ class DegreeProgramme(BaseModel):
     name: str
     total_credits: float = Field(..., gt=0)
     modules: list[Module]
+    level: Optional[DegreeLevel] = None
+    organisations: list[str] = Field(default_factory=list)  # names of the faculty and department running it
 
 
 class OpportunityKind(str, Enum):
@@ -79,8 +87,18 @@ class OpportunityKind(str, Enum):
     FORUM = "forum"
 
 
+class OpportunitySource(str, Enum):
+    DEMO = "demo"  # the seed files
+    SISU = "sisu"
+    MOBILITY_ONLINE = "mobility_online"  # JYU's public exchange destination search
+
+
 class Opportunity(BaseModel):
-    """Something outside the Sisu course list. Forums have no dates or credits."""
+    """Something outside the regular course list. Forums have no dates or credits.
+
+    Sisu lists some schools before their dates are published; those have no dates yet.
+    An exchange with a ``home_unit`` is only open to students of that faculty or department.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -99,6 +117,8 @@ class Opportunity(BaseModel):
     end: Optional[date] = None
     application_deadline: Optional[date] = None
     min_completed_credits: float = Field(0.0, ge=0)
+    home_unit: Optional[str] = None
+    source: OpportunitySource = OpportunitySource.DEMO
 
     @field_validator("tags")
     @classmethod
@@ -107,7 +127,8 @@ class Opportunity(BaseModel):
 
     @model_validator(mode="after")
     def _check_dates(self) -> "Opportunity":
-        if self.kind == OpportunityKind.FORUM:
+        undated = self.start is None and self.end is None and self.application_deadline is None
+        if self.kind == OpportunityKind.FORUM or (self.source == OpportunitySource.SISU and undated):
             return self
         if self.start is None or self.end is None or self.application_deadline is None:
             raise ValueError(f"{self.kind.value} needs start, end and application_deadline")
