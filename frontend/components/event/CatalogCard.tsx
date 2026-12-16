@@ -1,9 +1,10 @@
 "use client";
 
-import { ExternalLink, Languages, Loader2, MapPin } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Languages, Loader2, MapPin, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { EventLine } from "@/components/event/RecommendationsCard";
+import { errorText, useToast } from "@/components/Toast";
 import { type CatalogPage, type EventInfo, eventApi } from "@/lib/event";
 
 const FETCH = 200; // events per request (the most the Event Agent allows)
@@ -11,6 +12,15 @@ const MAX_PAGES = 5; // so at most 1000 events are read
 const SHOW = 40; // events shown before "Show more"
 
 type Row = CatalogPage["events"][number];
+type UpdateState = { configured: boolean; running: boolean; lastStatus: string | null; lastUpdated: string | null; nextAllowedAt: string | null };
+
+const ago = (iso: string) => {
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  if (min < 2) return "just now";
+  if (min < 90) return `${min} minutes ago`;
+  const h = Math.round(min / 60);
+  return h < 36 ? `${h} hours ago` : `${Math.round(h / 24)} days ago`;
+};
 
 const isUpcoming = (e: EventInfo) => {
   const t = Date.parse(e.end ?? e.start ?? "");
@@ -27,6 +37,42 @@ export function CatalogCard({ places }: { places: string[] }) {
   const [error, setError] = useState<string | null>(null);
   const [everywhere, setEverywhere] = useState(false);
   const [shown, setShown] = useState(SHOW);
+  const toast = useToast();
+  const [upd, setUpd] = useState<UpdateState | null>(null);
+  const [reload, setReload] = useState(0); // bump to read the catalog again
+
+  // "Update events": ask the server to read the event listings again, then follow the run until it ends.
+  const readUpdate = useCallback(async (method: "GET" | "POST"): Promise<UpdateState | null> => {
+    const res = await fetch("/api/event-update", { method, cache: "no-store" });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail ?? "Could not update the events.");
+    return body as UpdateState;
+  }, []);
+  useEffect(() => {
+    readUpdate("GET").then(setUpd, () => setUpd(null));
+  }, [readUpdate]);
+  useEffect(() => {
+    if (!upd?.running) return;
+    const timer = setInterval(() => {
+      readUpdate("GET").then((s) => {
+        if (!s) return;
+        setUpd(s);
+        if (!s.running) {
+          setReload((n) => n + 1);
+          toast(s.lastStatus === "failed" ? "error" : "success", s.lastStatus === "failed" ? "The update failed" : "Events updated", s.lastStatus === "failed" ? "Please try again later." : "The list now has the latest events.");
+        }
+      }, () => {});
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [upd?.running, readUpdate, toast]);
+  async function update() {
+    try {
+      setUpd(await readUpdate("POST"));
+    } catch (e) {
+      toast("error", "Could not update the events", errorText(e));
+    }
+  }
+  const waiting = !!upd?.nextAllowedAt && Date.parse(upd.nextAllowedAt) > Date.now();
 
   useEffect(() => {
     let cancelled = false;
@@ -50,7 +96,7 @@ export function CatalogCard({ places }: { places: string[] }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reload]);
 
   const local = places.length > 0 && !everywhere;
   const rows = useMemo(
@@ -74,12 +120,32 @@ export function CatalogCard({ places }: { places: string[] }) {
               : <>Upcoming events from the Keski-Suomi event listings{total !== null && <> ({total} in total)</>}.</>}
           </p>
         </div>
+        {upd?.configured && (
+          <button
+            className="btn small"
+            onClick={update}
+            disabled={upd.running || waiting}
+            title={waiting ? "The events were updated recently. Try again later." : "Read the event listings again"}
+          >
+            {upd.running ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
+            {upd.running ? "Updating…" : "Update events"}
+          </button>
+        )}
         {places.length > 0 && (
           <button className="btn small" onClick={() => { setEverywhere(!everywhere); setShown(SHOW); }}>
             {everywhere ? `Only ${area}` : "Show all areas"}
           </button>
         )}
       </div>
+      {upd?.configured && (
+        <p className="field-hint" style={{ marginTop: -4, marginBottom: 10 }}>
+          {upd.running
+            ? "Reading the event listings. This can take a few minutes; the list refreshes by itself."
+            : upd.lastUpdated
+              ? `Last updated ${ago(upd.lastUpdated)}. You can update once every few hours.`
+              : "Not updated yet. Press “Update events” to read the latest listings."}
+        </p>
+      )}
 
       {error && <p role="alert" className="small" style={{ color: "var(--bad)" }}>{error}</p>}
       {!error && !loading && rows.length === 0 && (
