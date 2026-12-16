@@ -113,7 +113,7 @@ export function CatalogCard({ places }: { places: string[] }) {
       <div className="card-head">
         <MapPin size={18} className="muted" />
         <div className="grow">
-          <h2>{local ? "Happening around you" : "All upcoming events"}</h2>
+          <h2>All events</h2>
           <p>
             {local
               ? <>Upcoming events in {area}, from the Keski-Suomi event listings.</>

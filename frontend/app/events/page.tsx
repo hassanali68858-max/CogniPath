@@ -11,7 +11,7 @@ import { RecommendationsCard } from "@/components/event/RecommendationsCard";
 import { errorText, useToast } from "@/components/Toast";
 import { useUser } from "@/components/UserProvider";
 import { api } from "@/lib/api";
-import { type PosterResult, eventApi } from "@/lib/event";
+import { EventApiError, type PosterResult, eventApi } from "@/lib/event";
 
 /** Event Agent page: what you want, the events it picked, and poster reading. */
 export default function EventsPage() {
@@ -31,10 +31,17 @@ export default function EventsPage() {
     setRunning(true);
     try {
       const r = await eventApi.refresh(userId);
-      toast("success", "Event Agent finished", `${r.recommendations.length} event${r.recommendations.length === 1 ? "" : "s"} fit you.`);
+      const sent = r.delivery?.published.length ?? 0;
+      toast(
+        "success",
+        "Event Agent finished",
+        `${r.recommendations.length} event${r.recommendations.length === 1 ? "" : "s"} fit you${sent ? `, ${sent} new one${sent === 1 ? "" : "s"} sent to your planner` : ""}.`,
+      );
       refresh();
     } catch (e) {
-      toast("error", "The Event Agent failed", errorText(e));
+      // 503 = the AI service is busy; trying again a little later works
+      const busy = e instanceof EventApiError && e.status === 503;
+      toast("error", busy ? "The AI is busy right now" : "The Event Agent failed", busy ? "Please try again in a minute." : errorText(e));
     } finally {
       setRunning(false);
     }
