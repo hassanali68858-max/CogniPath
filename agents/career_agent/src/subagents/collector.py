@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # src/, for db.py
 from db import latest_cv_skills, load_user_profile
 from db import load_postings as load_db_postings  # postings saved in PostgreSQL
+from profile_client import fetch_shared_profile
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 
@@ -90,9 +91,16 @@ if __name__ == "__main__":
     if row is None:
         sys.exit(f"No profile for {user_id!r}. Fill in the form first: streamlit run onboarding.py")
 
+     # All target jobs: the saved title plus every role in the shared student profile
+    shared = fetch_shared_profile(user_id) or {}
+    roles = (shared.get("career") or {}).get("target_roles") or []
+    titles = list(dict.fromkeys(t for t in [row.get("target_title"), *roles] if t))
+    print("Target jobs:", titles or "any")
+
     # Map table columns to the keys the filters expect
     profile = {
-        "title": row.get("target_title") or "any",
+        # filter_title keeps a posting if ANY word of these titles is in its title
+        "title": " ".join(titles) or "any",
         "work_mode": row.get("work_mode") or "any",
         "countries": row.get("countries") or "any",
         "city": row.get("city"),  # not in the table yet -> None
