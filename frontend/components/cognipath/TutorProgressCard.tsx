@@ -98,7 +98,7 @@ export default function TutorProgressCard({ className }: { className?: string })
   );
 }
 
-function StatusPill({ atRisk }: { atRisk: boolean }) {
+export function StatusPill({ atRisk }: { atRisk: boolean }) {
   return (
     <span className={cn('ml-auto rounded-full px-2.5 py-0.5 text-xs font-semibold', atRisk ? 'bg-amber-100 text-amber-900' : 'bg-green-100 text-green-800')}>
       {atRisk ? 'At risk' : 'On track'}
@@ -106,7 +106,7 @@ function StatusPill({ atRisk }: { atRisk: boolean }) {
   );
 }
 
-function Warnings({ report }: { report: TutorReport }) {
+export function Warnings({ report }: { report: TutorReport }) {
   const { warnings, status } = report.progress;
   if (!warnings.length) return null;
   // The pace warning explains the at-risk status, so it goes first.
@@ -124,7 +124,7 @@ function Warnings({ report }: { report: TutorReport }) {
   );
 }
 
-function Credits({ report }: { report: TutorReport }) {
+export function Credits({ report }: { report: TutorReport }) {
   const { modules, completed_credits, required_credits } = report.progress;
   return (
     <div className="mt-4 space-y-3">
@@ -141,7 +141,7 @@ function Credits({ report }: { report: TutorReport }) {
   );
 }
 
-function NextCourses({ context }: { context: TutorContext }) {
+export function NextCourses({ context, bare }: { context: TutorContext; bare?: boolean }) {
   const [source, setSource] = useState<CatalogSource | null>(null);
   const [courses, setCourses] = useState<UpcomingCourse[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -156,9 +156,9 @@ function NextCourses({ context }: { context: TutorContext }) {
   if (error) return <p className="mt-5 text-xs text-red-700">Could not load the next courses: {error}</p>;
   if (!source || !courses) return null;
   return (
-    <div className="mt-5 border-t border-slate-100 pt-4">
+    <div className={bare ? '' : 'mt-5 border-t border-slate-100 pt-4'}>
       <div className="flex items-center gap-2">
-        <h3 className="text-sm font-semibold text-slate-900">Next courses</h3>
+        {!bare && <h3 className="text-sm font-semibold text-slate-900">Next courses</h3>}
         <SourceBadge source={source} />
       </div>
       {!courses.length && <p className="mt-2 text-sm text-slate-600">No course offerings are published yet.</p>}
@@ -200,12 +200,13 @@ type PracticeTopicsProps = {
   userId: string;
   onQuiz: (topic: TopicStatus, questions: number) => void;
   onProfileChanged: () => void;
+  bare?: boolean; // inside a page card that already has its own title
 };
 
 const QUIZ_LENGTHS = [3, 5, 10] as const;
 
 /** Practice quizzes: every topic of the courses the student takes now, weakest first. */
-function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: PracticeTopicsProps) {
+export function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged, bare }: PracticeTopicsProps) {
   const [showAll, setShowAll] = useState(false);
   const [length, setLength] = useState<number>(5);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -222,12 +223,14 @@ function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: P
   const currentCourses = profile?.studies.current_courses ?? [];
 
   return (
-    <div className="mt-5 border-t border-slate-100 pt-4" id="practice">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-slate-900">Practice quizzes</h3>
-          <p className="mt-0.5 text-xs text-slate-500">Short multiple-choice quizzes on the topics of the courses you take now.</p>
-        </div>
+    <div className={bare ? '' : 'mt-5 border-t border-slate-100 pt-4'} id="practice">
+      <div className={cn('flex flex-wrap items-start gap-3', bare ? 'justify-end' : 'justify-between')}>
+        {!bare && (
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Practice quizzes</h3>
+            <p className="mt-0.5 text-xs text-slate-500">Short multiple-choice quizzes on the topics of the courses you take now.</p>
+          </div>
+        )}
         {topics.length > 0 && (
           <div className="flex items-center gap-1.5 text-xs text-slate-600" role="group" aria-label="Questions per quiz">
             <span>Questions</span>
@@ -243,7 +246,7 @@ function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: P
         !consent ? (
           <div className="mt-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
             Personalised suggestions are switched off in your privacy settings, so the Tutor cannot use your current courses.{' '}
-            <Link href="/settings" style={{ color: '#1d4ed8' }} className="font-semibold hover:underline">Open Settings</Link> and turn them on to get quizzes.
+            <Link href="/settings" style={{ color: 'var(--link)' }} className="font-semibold hover:underline">Open Settings</Link> and turn them on to get quizzes.
           </div>
         ) : (
           <CurrentCoursesPicker userId={userId} profile={profile} currentCourses={currentCourses} onSaved={() => { loadProfile(); onProfileChanged(); }} />
@@ -281,7 +284,7 @@ function PracticeTopics({ topics, context, userId, onQuiz, onProfileChanged }: P
           )}
           <p className="mt-3 text-xs text-slate-500">
             Courses you take now: {currentCourses.length ? currentCourses.join(', ') : 'none'} ·{' '}
-            <Link href="/settings" style={{ color: '#1d4ed8' }} className="font-medium hover:underline">change in Settings</Link>
+            <Link href="/settings" style={{ color: 'var(--link)' }} className="font-medium hover:underline">change in Settings</Link>
           </p>
         </>
       )}
@@ -350,16 +353,16 @@ function CurrentCoursesPicker({ userId, profile, currentCourses, onSaved }: { us
 }
 
 /** Forums and communities the Tutor found for the student's courses and interests (not scheduled by the Planner). */
-function Forums({ forums }: { forums: ForumLink[] }) {
+export function Forums({ forums, bare }: { forums: ForumLink[]; bare?: boolean }) {
   if (!forums.length) return null;
   return (
-    <div className="mt-5 border-t border-slate-100 pt-4">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Users className="h-4 w-4 text-blue-600" />Communities for you</h3>
+    <div className={bare ? '' : 'mt-5 border-t border-slate-100 pt-4'}>
+      {!bare && <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900"><Users className="h-4 w-4 text-blue-600" />Communities for you</h3>}
       <ul className="mt-2 list-none space-y-2 pl-0">
         {forums.map((f) => (
           <li key={f.title} className="rounded-xl bg-slate-50 px-3 py-2">
             {f.url ? (
-              <a href={f.url} target="_blank" rel="noreferrer" style={{ color: '#1d4ed8' }} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">{f.title}<ExternalLink className="h-3 w-3" /></a>
+              <a href={f.url} target="_blank" rel="noreferrer" style={{ color: 'var(--link)' }} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">{f.title}<ExternalLink className="h-3 w-3" /></a>
             ) : (
               <p className="text-sm font-medium text-slate-800">{f.title}</p>
             )}
@@ -371,7 +374,7 @@ function Forums({ forums }: { forums: ForumLink[] }) {
   );
 }
 
-function SendToPlanner({ context, count, onSent }: { context: TutorContext; count: number; onSent: () => void }) {
+export function SendToPlanner({ context, count, onSent, bare }: { context: TutorContext; count: number; onSent: () => void; bare?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -390,7 +393,7 @@ function SendToPlanner({ context, count, onSent }: { context: TutorContext; coun
   }
 
   return (
-    <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+    <div className={cn('flex flex-wrap items-center justify-between gap-3', !bare && 'mt-5 border-t border-slate-100 pt-4')}>
       <p className="text-xs text-slate-600" role="status">{message ?? `${count} Tutor suggestions are ready for the Planner.`}</p>
       <button onClick={send} disabled={busy || !count} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-white px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50 disabled:opacity-50">
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} Send to Planner
@@ -420,6 +423,6 @@ function addDays(isoDate: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function fmtDay(isoDate: string): string {
+export function fmtDay(isoDate: string): string {
   return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 }

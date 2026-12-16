@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarPlus, Clock, Loader2, Lock, Save, Scale, Trash2 } from "lucide-react";
+import { Opt, Req } from "@/components/FieldMark";
 import { useEffect, useMemo, useState } from "react";
 
 import { useStatus } from "@/components/StatusProvider";
@@ -136,22 +137,22 @@ export default function ProfilePage() {
           </div>
           <div className="fields" style={{ marginTop: 14 }}>
             <label className="field">
-              <span className="field-label">Day starts</span>
+              <span className="field-label">Day starts<Req /></span>
               <input type="time" value={profile.day_start} onChange={(e) => set("day_start", e.target.value)} />
             </label>
             <label className="field">
-              <span className="field-label">Evening from</span>
+              <span className="field-label">Evening from<Req /></span>
               <input type="time" value={profile.evening_after} onChange={(e) => set("evening_after", e.target.value)} />
             </label>
             <label className="field">
-              <span className="field-label">Day ends</span>
+              <span className="field-label">Day ends<Req /></span>
               <input type="time" value={profile.day_end} onChange={(e) => set("day_end", e.target.value)} />
             </label>
           </div>
 
           <label className="field" style={{ marginTop: 18 }}>
             <span className="field-label">
-              Daily limit: <b style={{ color: "var(--text)" }}>{minutesLabel(profile.daily_cap_min)}</b> of planned activities
+              Daily limit: <b style={{ color: "var(--text)" }}>{minutesLabel(profile.daily_cap_min)}</b> of planned activities<Req />
             </span>
             <input
               type="range"
@@ -165,7 +166,7 @@ export default function ProfilePage() {
           </label>
 
           <div className="field" style={{ marginTop: 18 }}>
-            <span className="field-label">Days off (nothing flexible is planned)</span>
+            <span className="field-label">Days off (nothing flexible is planned)<Opt /></span>
             <div className="chips">
               {WEEKDAYS.map((d, i) => (
                 <button
@@ -231,15 +232,15 @@ export default function ProfilePage() {
 
         <div className="fields" style={{ alignItems: "end", marginBottom: 16 }}>
           <label className="field">
-            <span className="field-label">What</span>
+            <span className="field-label">What<Req /></span>
             <input placeholder="e.g. Algorithms lecture" value={block.title} onChange={(e) => setBlock({ ...block, title: e.target.value })} />
           </label>
           <label className="field">
-            <span className="field-label">Starts</span>
+            <span className="field-label">Starts<Req /></span>
             <input type="datetime-local" value={block.start} onChange={(e) => setBlock({ ...block, start: e.target.value })} />
           </label>
           <label className="field">
-            <span className="field-label">Ends</span>
+            <span className="field-label">Ends<Req /></span>
             <input type="datetime-local" value={block.end} onChange={(e) => setBlock({ ...block, end: e.target.value })} />
           </label>
           <button className="btn" onClick={addBlock}>

@@ -11,6 +11,7 @@ import { Bricolage_Grotesque, Figtree } from "next/font/google";
 
 import "./globals.css";
 import "./cognipath/dashboard.css"; // after globals.css so Tailwind layers keep their order
+import "./theme.css"; // dark theme, last so it wins
 
 const figtree = Figtree({
   subsets: ["latin"],
@@ -31,8 +32,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html
   lang="en"
+  suppressHydrationWarning
   className={`${GeistSans.variable} ${figtree.variable} ${bricolage.variable}`}
 >
+      <head>
+        {/* Sets the saved theme before the first paint, so the page never flashes light. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('cognipath-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}",
+          }}
+        />
+      </head>
       <body>
         <SessionProvider session={session}>
           <UserProvider userId={session?.user?.id ?? ""}>

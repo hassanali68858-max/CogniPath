@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { serviceHeaders } from '@/auth';
+import { sendWelcomeEmail } from '@/lib/email';
 
 const BACKEND = process.env.BACKEND_URL ?? 'http://127.0.0.1:8000';
 
@@ -32,5 +33,8 @@ export async function POST(req: NextRequest) {
     const detail = typeof data?.detail === 'string' ? data.detail : 'Could not create the account.';
     return NextResponse.json({ detail }, { status: res.status });
   }
+  // Welcome email: not awaited, so sign-up never waits for the email service (and never fails because of it).
+  const appUrl = (process.env.APP_URL ?? req.nextUrl.origin).replace(/\/$/, '') + '/cognipath';
+  void sendWelcomeEmail(email, name, appUrl);
   return NextResponse.json({ ok: true }, { status: 201 });
 }

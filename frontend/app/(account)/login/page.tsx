@@ -35,8 +35,8 @@ function LoginForm() {
   return (
     <AuthShell title="Welcome back" subtitle="Log in to see your week." footer={<>New here? <Link href="/signup">Create an account</Link></>}>
       <form className="acct-form" onSubmit={(e) => { e.preventDefault(); login('credentials', { email, password }); }}>
-        <Field label="Email" htmlFor="email"><input id="email" type="email" autoComplete="email" required className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label="Password" htmlFor="password"><PasswordInput id="password" autoComplete="current-password" required value={password} onChange={setPassword} /></Field>
+        <Field label="Email" htmlFor="email" required><input id="email" type="email" autoComplete="email" required className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Password" htmlFor="password" required><PasswordInput id="password" autoComplete="current-password" required value={password} onChange={setPassword} /></Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <button type="submit" disabled={busy} className="acct-btn acct-btn-primary">{busy ? 'Logging in…' : 'Log in'}</button>
       </form>

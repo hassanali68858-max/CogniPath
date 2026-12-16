@@ -54,7 +54,7 @@ export default function PlanTools({ plan, userId, readOnly, busy, steering, refr
     <section className="space-y-5 rounded-2xl bg-white p-4 ring-1 sm:p-5 ring-slate-900/5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold text-slate-900">Plan tools</h2>
-        <a href={api.icsUrl(plan.plan_id)} download="cognipath-plan.ics" style={{ color: '#1d4ed8' }}
+        <a href={api.icsUrl(plan.plan_id)} download="cognipath-plan.ics" style={{ color: 'var(--link)' }}
           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold no-underline hover:bg-blue-100"
           title="Import into Outlook, Google or Apple Calendar">
           <Download className="h-3.5 w-3.5" />Add to my calendar

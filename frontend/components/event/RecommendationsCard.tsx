@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, CircleCheckBig, ExternalLink, Loader2, MapPin, RefreshCw, Sparkles } from "lucide-react";
+import { CalendarPlus, CircleCheckBig, ExternalLink, Loader2, MapPin, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { errorText, useToast } from "@/components/Toast";
@@ -29,11 +29,10 @@ export function EventLine({ e }: { e: EventInfo }) {
 const CRITERIA_LABEL: Record<string, string> = { interest: "Interest", language: "Language", attendance: "Online / in person", travel: "Travel" };
 
 /** The events the agent picked for this student, with a button to send them to the Planner. */
-export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: number; hasPrefs: boolean }) {
+export function RecommendationsCard({ refreshKey, hasPrefs, finding }: { refreshKey: number; hasPrefs: boolean; finding: boolean }) {
   const { userId } = useUser();
   const toast = useToast();
   const [rows, setRows] = useState<Recommendation[] | null>(null);
-  const [finding, setFinding] = useState(false);
   const [sending, setSending] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -44,19 +43,6 @@ export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: numb
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
   useEffect(load, [load, refreshKey]);
-
-  async function find() {
-    setFinding(true);
-    try {
-      const r = await eventApi.refresh(userId);
-      setRows(r.recommendations);
-      toast("success", "Events updated", `${r.recommendations.length} events fit you.`);
-    } catch (e) {
-      toast("error", "Could not find events", errorText(e));
-    } finally {
-      setFinding(false);
-    }
-  }
 
   async function send(ids?: string[]) {
     setSending(ids ? ids[0] : "all");
@@ -81,10 +67,6 @@ export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: numb
           <h2>Events picked for you</h2>
           <p>Scored against your preferences. Only strong matches can go to the Planner.</p>
         </div>
-        <button className="btn small" onClick={find} disabled={finding || !hasPrefs} title={hasPrefs ? "" : "Save your preferences first"}>
-          {finding ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />}
-          Find events
-        </button>
       </div>
 
       {finding && <p className="field-hint">Reading the catalog and scoring events. This can take up to a minute.</p>}
@@ -92,7 +74,7 @@ export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: numb
       {rows?.length === 0 && !finding && (
         <div className="empty">
           <h2>No events yet</h2>
-          <p>{hasPrefs ? "Press “Find events” to let the agent score the catalog." : "Save your preferences first, then press “Find events”."}</p>
+          <p>{hasPrefs ? "Press “Run Event Agent” above to let the agent score the catalog." : "Your event preferences are being set up from your profile. One moment, then press “Run Event Agent”."}</p>
         </div>
       )}
 
@@ -116,7 +98,7 @@ export function RecommendationsCard({ refreshKey, hasPrefs }: { refreshKey: numb
                 <p className="small" style={{ margin: "6px 0 0" }}>{r.reason}</p>
                 {r.criteria && Object.keys(r.criteria).length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }} aria-label="Why it fits">
-                    {Object.entries(r.criteria).map(([k, v]) => (
+                    {Object.entries(r.criteria).filter(([k]) => k !== "attendance").map(([k, v]) => ( // attendance is hidden in the preferences, so its score is not shown either
                       <span key={k} className="chip" title={`${CRITERIA_LABEL[k] ?? k}: ${Math.round(v * 100)}%`}>
                         {CRITERIA_LABEL[k] ?? k} {Math.round(v * 100)}%
                       </span>

@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AgentBadge } from "@/components/AgentBadge";
+import { Opt, Req } from "@/components/FieldMark";
 import { GoalMeters } from "@/components/GoalMeters";
 import { useStatus } from "@/components/StatusProvider";
 import { errorText, useToast } from "@/components/Toast";
@@ -49,12 +50,12 @@ function PlanOptions({
   return (
     <div className="fields" style={{ alignItems: "end" }}>
       <label className="field">
-        <span className="field-label">First day</span>
+        <span className="field-label">First day<Req /></span>
         {/* plans never start in the past; the backend also starts a past day today instead */}
         <input type="date" value={start} min={today()} onChange={(e) => setStart(e.target.value)} />
       </label>
       <label className="field">
-        <span className="field-label">Plan {days} days</span>
+        <span className="field-label">Plan {days} days<Req /></span>
         <input type="range" min={7} max={28} step={7} value={days} onChange={(e) => setDays(Number(e.target.value))} />
       </label>
     </div>
@@ -384,7 +385,7 @@ export default function PlanPage() {
                   {busy === "run" ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />} Make new plan
                 </button>
                 <label className="field" style={{ marginLeft: "auto" }}>
-                  <span className="field-label">Re-plan option: nothing new before</span>
+                  <span className="field-label">Re-plan option: nothing new before<Opt /></span>
                   <input type="datetime-local" value={notBefore} onChange={(e) => setNotBefore(e.target.value)} />
                 </label>
               </div>

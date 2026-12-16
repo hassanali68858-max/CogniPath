@@ -15,6 +15,7 @@ import {
   MapPin,
 } from 'lucide-react';
 
+import { mondayOf } from '@/lib/cognipath/commitments';
 import { nowISO } from '@/lib/cognipath/theme';
 import { usePlanner } from '@/lib/cognipath/use-planner';
 import { addDays, dayLabel, rangeLabel } from '@/lib/format';
@@ -26,6 +27,7 @@ import TutorProgressCard from './TutorProgressCard';
 import CareerMatchesLive from './CareerMatchesLive';
 import EventMatchesLive from './EventMatchesLive';
 import AgentHub from './AgentHub';
+import ProfileNudge from './ProfileNudge';
 import { api } from '@/lib/api';
 import type { StudentProfile } from '@/lib/types';
 import { useUser } from '@/components/UserProvider';
@@ -54,7 +56,7 @@ function InfoCard({ title, icon, tone, children }: { title: string; icon: React.
           <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${t.badge}`}>{icon}</span>
           <h3 className="font-display text-base font-semibold text-slate-900">{title}</h3>
         </div>
-        <Link href="/settings" style={{ color: '#64748b' }} className="text-xs font-medium no-underline hover:underline">Edit</Link>
+        <Link href="/settings" style={{ color: 'var(--ink-3)' }} className="text-xs font-medium no-underline hover:underline">Edit</Link>
       </div>
       <div className="flex flex-col gap-6">{children}</div>
     </div>
@@ -132,11 +134,7 @@ function ProfileOverview({
         </p>
       </div>
 
-      {!profile.onboarded && (
-        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          Your profile setup is not complete yet.
-        </div>
-      )}
+      <ProfileNudge profile={profile} />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <InfoCard title="My Studies" icon={<GraduationCap size={20} />} tone="blue">
@@ -263,6 +261,7 @@ useEffect(() => {
 
   const weeks = active ? Math.max(1, Math.ceil((Date.parse(active.horizon_end) - Date.parse(active.horizon_start)) / 86_400_000 / 7)) : 1;
   const weekStart = active ? addDays(active.horizon_start, week * 7) : '';
+  const emptyWeekStart = clock ? mondayOf(clock.slice(0, 10)) : ''; // the week shown while there is no plan
 
   // The real clock only means something while it is inside the plan; the demo plan is a fixed fortnight.
   const inPlan = !!active && !!clock && clock.slice(0, 10) >= active.horizon_start && clock.slice(0, 10) < active.horizon_end;
@@ -305,23 +304,23 @@ useEffect(() => {
             <button onClick={p.reload} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Try again</button>
           </div>
         ) : !active ? (
-          <div className={`${card} max-w-xl`}>
-            <h1 className="font-display text-2xl font-semibold tracking-tight">No plan yet</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              {p.hasProfile
-                ? 'The agents have shared their suggestions. Make a plan and the Planner will balance study, career and social time for you.'
-                : 'The Planner needs your profile and the agents’ suggestions first. The Start page can load the demo student for you.'}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {p.hasProfile ? (
-                <button onClick={p.makePlan} disabled={p.busy === 'run'} className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60">
-                  {p.busy === 'run' && <Loader2 className="h-4 w-4 animate-spin" />}Make my plan
-                </button>
-              ) : (
-                <Link href="/start" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Go to the Start page</Link>
-              )}
+          // No plan yet: show the empty week (with the student's fixed commitments) instead of a "Make my plan" card.
+          clock ? (
+            <div className="space-y-5">
+              <div>
+                <h1 className="font-display text-3xl font-semibold tracking-tight">{dayLabel(emptyWeekStart)} to {dayLabel(addDays(emptyWeekStart, 6))}</h1>
+                <p className="mt-1 text-sm text-slate-600">Nothing planned yet.</p>
+              </div>
+              <WeeklyCalendarGrid
+                className="animate-fade-in"
+                items={[]}
+                commitments={p.commitments}
+                weekStart={emptyWeekStart}
+                today={clock.slice(0, 10)}
+                now={clock}
+              />
             </div>
-          </div>
+          ) : null
         ) : (
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">

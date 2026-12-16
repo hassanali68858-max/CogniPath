@@ -1,0 +1,48 @@
+/* Tutor Agent page. Uses the team's tokens from globals.css (--tutor = Tutor Agent colour). */
+
+.tutor-hero-icon {
+  align-self: flex-start;
+  margin-top: 6px;
+  width: 44px;
+  height: 44px;
+}
+
+.tutor-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.tutor-stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 14px 16px;
+}
+
+.tutor-stat b {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.tutor-stat span {
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.tutor-stat.accent b {
+  color: var(--tutor);
+}
+
+/* The parts reused from the dashboard card draw their own divider and top gap; inside a page card the card head does that job. */
+.tutor-flat .card-head + * {
+  margin-top: 0;
+}
+.tutor-flat .card-head .rounded-full {
+  margin-left: 0;
+}
