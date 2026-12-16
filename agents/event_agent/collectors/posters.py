@@ -88,6 +88,8 @@ def rules(today: datetime) -> str:
         "Give start and end in ISO 8601 (YYYY-MM-DDTHH:MM) only when the poster shows a date and a clock time. "
         "Add a UTC offset only if the poster names a time zone or a place outside Finland; otherwise give local "
         f"time without an offset. If the poster shows no year, use {today.year} and set year_on_poster to false. "
+        f"Today is {today:%A %Y-%m-%d}. For a repeating event (for example every Monday at a set time), give "
+        "start and end of its next occurrence on or after today, and keep the repeating text in time_note. "
         "Leave start and end null when the date or the clock time is missing or ambiguous, and always put the "
         "visible date and time text in time_note. Do not guess durations or links. "
         "languages: only languages the poster states for the event. text_language: the language the poster "
