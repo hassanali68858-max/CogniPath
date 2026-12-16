@@ -14,7 +14,7 @@ const LANGUAGE_NAME = new Map(LANGUAGES);
 const languageName = (code: string) => LANGUAGE_NAME.get(code.toLowerCase()) ?? code.toUpperCase();
 
 // The options that are not shown always have these values. The Event Agent team asks for nightly_matching and
-// auto_publish to always be true: it then picks events every night and sends the strong matches to the Planner.
+// auto_publish to always be true: it then picks events every night and sends the recommended events to the Planner.
 const FIXED = { attendance: "any", require_attendance: false, require_language: true, nightly_matching: true, auto_publish: true } as const;
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x.toLowerCase() === b[i].toLowerCase());
@@ -23,7 +23,7 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, 
  * What the Event Agent looks for. Shown as information only: it comes from the student's profile
  * (interests, city, languages), and is kept in sync with it automatically. It is changed in Settings.
  */
-export function PreferencesCard({ onSaved, hasPrefs, running, onRun }: { onSaved: () => void; hasPrefs: boolean; running: boolean; onRun: () => void }) {
+export function PreferencesCard({ onSaved, hasPrefs, running, busyText, onRun }: { onSaved: () => void; hasPrefs: boolean; running: boolean; busyText: string; onRun: () => void }) {
   const { userId } = useUser();
   const toast = useToast();
   const [prefs, setPrefs] = useState<EventPreferences | null>(null);
@@ -91,7 +91,7 @@ export function PreferencesCard({ onSaved, hasPrefs, running, onRun }: { onSaved
         <SlidersHorizontal size={18} className="muted" />
         <div className="grow">
           <h2>Your event preferences</h2>
-          <p>Taken from your profile. Every night the agent picks events that fit you and sends the strong matches to your planner.</p>
+          <p>Taken from your profile. Every night the agent picks events that fit you and sends the recommended events to your planner.</p>
         </div>
         <Link href="/settings" className="small" style={{ fontWeight: 600 }}>Edit in Settings</Link>
       </div>
@@ -120,11 +120,11 @@ export function PreferencesCard({ onSaved, hasPrefs, running, onRun }: { onSaved
       <div className="row">
         <div className="grow">
           <h3>Find new events</h3>
-          <p className="small muted">Reads the event catalog, scores every event against your preferences and lists the best ones below.</p>
+          <p className="small muted">Scores the upcoming events (next 4 weeks) against your preferences and lists the best ones below. Needs events in the list: use “Get events” first if it is empty.</p>
         </div>
         <button className="btn" onClick={onRun} disabled={running || !hasPrefs} title={hasPrefs ? "" : "Your event preferences are being set up"}>
           {running ? <Loader2 size={16} className="spin" /> : <Play size={16} />}
-          {running ? "Running… (up to a minute)" : "Run Event Agent"}
+          {running ? busyText : "Run Event Agent"}
         </button>
       </div>
     </section>

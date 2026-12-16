@@ -8,7 +8,7 @@ import { EventLine } from "./RecommendationsCard";
 
 type Row = PosterResult["events"][number];
 
-const LABEL: Record<string, string> = { recommend: "Strong match", consider: "Maybe" };
+const LABEL: Record<string, string> = { recommend: "Recommended", consider: "Worth a look" };
 
 function Item({ e, showReason }: { e: Row; showReason: boolean }) {
   return (

@@ -53,6 +53,12 @@ export type PosterResult = {
   delivery: PublishResult | null;
 };
 
+/** False for events that ended more than a day ago. Events without a date count as upcoming. */
+export const isUpcoming = (e: EventInfo) => {
+  const t = Date.parse(e.end ?? e.start ?? "");
+  return Number.isNaN(t) || t >= Date.now() - 86_400_000;
+};
+
 export class EventApiError extends Error {
   constructor(
     public status: number,
@@ -116,8 +122,38 @@ export const eventApi = {
     form.append("mode", mode);
     return call<PosterResult>(`/poster-analysis/${enc(u)}`, { method: "POST", body: form });
   },
-  /** Size of the shared event catalog (for the dashboard card). */
   /** One page of the shared event catalog (GET /events?limit=&offset=). */
   catalog: (limit = 50, offset = 0) => call<CatalogPage>(`/events?limit=${limit}&offset=${offset}`),
+  /** Size of the shared event catalog (for the page header). */
   catalogTotal: () => call<{ total: number }>(`/events?limit=1`),
+};
+
+// ---- "Get events" (import). Not through the gateway: the server route /api/event-update holds the operator token. ----
+
+export type ImportState = {
+  configured: boolean;
+  running: boolean;
+  runId?: string | null;
+  lastStatus: string | null; // queued, running, matching, succeeded, partial, failed
+  lastUpdated: string | null;
+  lastCounts?: { inserted: number; updated: number; unchanged: number; failed: number; error: string | null };
+  nextAllowedAt: string | null;
+};
+
+async function importCall(method: "GET" | "POST", body?: unknown): Promise<ImportState> {
+  let res: Response;
+  try {
+    res = await fetch("/api/event-update", { method, cache: "no-store", ...(body === undefined ? {} : jsonInit("POST", body)) });
+  } catch {
+    throw new EventApiError(0, "Cannot reach the server.");
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new EventApiError(res.status, typeof out.detail === "string" ? out.detail : "Could not get the events.");
+  return out as ImportState;
+}
+
+export const eventImport = {
+  status: () => importCall("GET"),
+  /** limit: how many events to read (1-1000); null = all. */
+  start: (limit: number | null) => importCall("POST", { limit }),
 };
