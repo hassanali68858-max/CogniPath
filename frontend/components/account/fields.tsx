@@ -198,6 +198,8 @@ export function TimeSection({ profile, onChange }: SectionProps) {
       <Field label="Days you want kept free" optional>
         <ChoiceChips label="Free days" options={WEEKDAYS.map((d, i) => [String(i), d])} value={a.free_weekdays.map(String)} onChange={(v) => set({ free_weekdays: v.map(Number).sort() })} />
       </Field>
+      {/* Hidden for now (not removed): "Most you would pay for an event" and "Furthest you would travel".
+          To show them again, move the block below out of this comment. The profile keeps the saved values (empty = no limit).
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Most you would pay for an event (EUR)" htmlFor="price" hint="Leave empty for no limit." optional>
           <input id="price" type="number" min={0} className={inputClass} value={profile.max_event_price_eur ?? ''} onChange={(e) => onChange({ ...profile, max_event_price_eur: num(e.target.value) })} />
@@ -206,6 +208,7 @@ export function TimeSection({ profile, onChange }: SectionProps) {
           <input id="km" type="number" min={0} className={inputClass} value={profile.max_travel_km ?? ''} onChange={(e) => onChange({ ...profile, max_travel_km: num(e.target.value) })} />
         </Field>
       </div>
+      */}
     </div>
   );
 }

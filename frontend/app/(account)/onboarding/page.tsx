@@ -19,7 +19,7 @@ import type { BusyBlock, StudentProfile } from '@/lib/types';
 //   'time'        = step 4, "Your time and limits"
 //   'commitments' = step 5, "Lectures and work"
 // Until the student sets them, the profile keeps its defaults (day 09:00-22:00, 3 h a day, no fixed commitments).
-const HIDDEN_IN_ONBOARDING: string[] = ['time', 'commitments'];
+const HIDDEN_IN_ONBOARDING: string[] = []; // all steps are shown again (was ['time', 'commitments'])
 const ONBOARDING_STEPS = STEPS.filter((s) => !HIDDEN_IN_ONBOARDING.includes(s.key));
 
 // Where the student stopped, so coming back opens the same step (per browser; the answers themselves are saved in the profile).
