@@ -121,6 +121,16 @@ poster_uploads = Table(
     Column("share_events", Boolean, nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
+recommendation_runs = Table(
+    "recommendation_runs", metadata,
+    Column("id", Text, primary_key=True),
+    Column("user_id", Text, nullable=False),
+    Column("status", Text, nullable=False),  # queued, running, succeeded, failed
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("finished_at", DateTime(timezone=True)),
+    Column("result", JSONB),
+    Column("error", Text),
+)
 
 
 def get_preferences(conn, user_id: str) -> Preferences | None:

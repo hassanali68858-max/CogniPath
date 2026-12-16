@@ -1,23 +1,44 @@
+import logging
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from hmac import compare_digest
 from typing import Annotated, Literal
 from uuid import uuid4
 
 import httpx
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from PIL import Image
-from sqlalchemy import create_engine, func, select
+from sqlalchemy import create_engine, func, select, text, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from .assessment import with_inferred_language
+from .collectors.poster_precise import collect_posters_precise
 from .collectors.posters import MAX_UPLOAD_BYTES, collect_posters, prepare_image
 from .collectors.posters_test import collect_posters_tiled
-from .db import AGENT_DIR, Settings, events, get_preferences, poster_uploads, runs, save_preferences, sources
-from .llm import ModelUnavailable
+from .db import (
+    AGENT_DIR,
+    Settings,
+    events,
+    get_preferences,
+    poster_uploads,
+    recommendation_runs,
+    runs,
+    save_preferences,
+    sources,
+)
+from .llm import MODEL_TIMEOUT, ModelUnavailable
 from .models import EventCandidate, EventCatalog, IngestionRequest, Preferences, PublishRequest, ResetRequest
 from .recommendations import list_recommendations, match_posters, publish, refresh
 from .service import reset_event_data
+
+logger = logging.getLogger("uvicorn.error")
+ACTIVE_RUNS = ("queued", "running")
+REFRESH_JOBS = 4  # users whose recommendations can be refreshed at the same time
 
 
 @asynccontextmanager
@@ -29,10 +50,25 @@ async def lifespan(app: FastAPI):
     app.state.planner_url = settings.event_planner_url
     app.state.planner_headers = settings.planner_headers()
     app.state.engine = create_engine(settings.event_database_url, pool_pre_ping=True)
+    app.state.jobs = ThreadPoolExecutor(max_workers=REFRESH_JOBS, thread_name_prefix="refresh")
+    fail_interrupted_runs(app.state.engine)
     try:
         yield
     finally:
+        app.state.jobs.shutdown(wait=False, cancel_futures=True)
         app.state.engine.dispose()
+
+
+def fail_interrupted_runs(engine) -> None:
+    """Background runs live in this process, so runs left queued or running by a previous process are dead."""
+    try:
+        with engine.begin() as conn:
+            conn.execute(update(recommendation_runs).where(recommendation_runs.c.status.in_(ACTIVE_RUNS)).values(
+                status="failed", error="Interrupted because the Event Agent restarted. Start a new run.",
+                finished_at=datetime.now(timezone.utc),
+            ))
+    except SQLAlchemyError:
+        logger.warning("Could not check recommendation runs. Run: python -m agents.event_agent.db")
 
 
 app = FastAPI(title="CogniPath Event Agent", lifespan=lifespan)
@@ -178,13 +214,15 @@ def recent_ingestion_runs(request: Request):
         return [dict(run) for run in recent]
 
 
+def deliver_for(state, user_id: str, ids: list[str] | None = None):
+    with httpx.Client(base_url=state.planner_url, headers=state.planner_headers, timeout=10) as client:
+        with state.engine.begin() as conn:
+            return publish(conn, client, user_id, ids)
+
+
 def deliver(request: Request, user_id: str, ids: list[str] | None = None):
     try:
-        with httpx.Client(
-            base_url=request.app.state.planner_url, headers=request.app.state.planner_headers, timeout=10,
-        ) as client:
-            with request.app.state.engine.begin() as conn:
-                return publish(conn, client, user_id, ids)
+        return deliver_for(request.app.state, user_id, ids)
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
 
@@ -197,8 +235,9 @@ def read_recommendations(user_id: str, request: Request):
 
 @app.post("/recommendations/{user_id}/refresh", dependencies=[Depends(authorize)])
 def refresh_recommendations(user_id: str, request: Request):
+    """Refresh and wait for the result. For many events use POST .../runs, which returns at once."""
     try:
-        with httpx.Client(timeout=45) as client, request.app.state.engine.begin() as conn:
+        with httpx.Client(timeout=MODEL_TIMEOUT) as client, request.app.state.engine.begin() as conn:
             auto_publish = refresh(conn, user_id, client, Settings())
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
@@ -206,6 +245,67 @@ def refresh_recommendations(user_id: str, request: Request):
         raise HTTPException(503, str(error)) from error
     delivery = deliver(request, user_id) if auto_publish else None
     return {"recommendations": read_recommendations(user_id, request), "delivery": delivery}
+
+
+@app.post("/recommendations/{user_id}/runs", status_code=202, dependencies=[Depends(authorize)])
+def start_recommendation_run(user_id: str, request: Request):
+    """Refresh in the background and return at once. Poll GET .../runs/{run_id} until the status is succeeded or
+    failed, then read GET /recommendations/{user_id}. A user has at most one active run; asking again returns it."""
+    state = request.app.state
+    with state.engine.begin() as conn:
+        # A separate lock from the one refresh holds, so this never waits for a running refresh.
+        conn.execute(text("SELECT pg_advisory_xact_lock(67140203, hashtext(:user_id))"), {"user_id": user_id})
+        if get_preferences(conn, user_id) is None:
+            raise HTTPException(404, "Event preferences not found")
+        active = conn.execute(select(recommendation_runs.c.id, recommendation_runs.c.status).where(
+            recommendation_runs.c.user_id == user_id, recommendation_runs.c.status.in_(ACTIVE_RUNS),
+        ).order_by(recommendation_runs.c.created_at.desc()).limit(1)).first()
+        if active:
+            return {"run_id": active.id, "status": active.status}
+        run_id = uuid4().hex
+        conn.execute(recommendation_runs.insert().values(id=run_id, user_id=user_id, status="queued"))
+    state.jobs.submit(run_refresh, state, run_id, user_id)
+    return {"run_id": run_id, "status": "queued"}
+
+
+@app.get("/recommendations/{user_id}/runs/{run_id}", dependencies=[Depends(authorize)])
+def recommendation_run_status(user_id: str, run_id: str, request: Request):
+    with request.app.state.engine.connect() as conn:
+        run = conn.execute(select(recommendation_runs).where(
+            recommendation_runs.c.id == run_id, recommendation_runs.c.user_id == user_id,
+        )).mappings().one_or_none()
+    if run is None:
+        raise HTTPException(404, "Recommendation run not found")
+    return dict(run)
+
+
+def run_refresh(state, run_id: str, user_id: str) -> None:
+    """The background job: refresh, deliver when auto_publish is on, and always record how it ended."""
+    def finish(**values):
+        with state.engine.begin() as conn:
+            conn.execute(update(recommendation_runs).where(recommendation_runs.c.id == run_id).values(**values))
+
+    try:
+        finish(status="running")
+        with httpx.Client(timeout=MODEL_TIMEOUT) as client, state.engine.begin() as conn:
+            auto_publish = refresh(conn, user_id, client, Settings())
+        delivery = deliver_for(state, user_id) if auto_publish else None
+        with state.engine.connect() as conn:
+            saved = list_recommendations(conn, user_id)
+        finish(status="succeeded", finished_at=datetime.now(timezone.utc), result=jsonable_encoder({
+            "recommendations": len(saved),
+            "recommended": sum(row["decision"] == "recommend" for row in saved),
+            "delivery": delivery,
+        }))
+    except Exception as error:  # a background job has no caller to raise to, so record every failure
+        known = isinstance(error, (LookupError, ModelUnavailable))
+        if not known:
+            logger.exception("Recommendation run %s for user %s failed", run_id, user_id)
+        try:
+            finish(status="failed", finished_at=datetime.now(timezone.utc),
+                   error=str(error) if known else "The run failed. See the Event Agent log for details.")
+        except SQLAlchemyError:
+            logger.exception("Could not record the failure of recommendation run %s", run_id)
 
 
 @app.post("/recommendations/{user_id}/publish", dependencies=[Depends(authorize)])
@@ -219,11 +319,13 @@ def analyze_poster(
     request: Request,
     image: Annotated[UploadFile, File()],
     share_events: Annotated[bool, Form()] = False,
-    mode: Annotated[Literal["quick", "slow"], Form(
-        description="quick: one request for the whole photo. slow: split it into 3x3 tiles, one request each, "
-                    "spaced out for free-tier rate limits (about 10 minutes; progress shows in the API terminal).",
+    mode: Annotated[Literal["quick", "precise", "slow"], Form(
+        description="quick: one request for the whole photo. precise (experimental): find each poster, then read "
+                    "every poster on its own at full resolution, all in parallel, with a whole-board check. slow: 3x3 "
+                    "tiles one at a time, spaced out for free-tier rate limits (about 10 minutes).",
     )] = "quick",
 ):
+    started = time.monotonic()
     engine = request.app.state.engine
     settings = Settings()
     key = settings.poster_agent_key or settings.llm_api_key
@@ -246,8 +348,13 @@ def analyze_poster(
     tiles = None
     model = settings.poster_agent_model or settings.event_vision_model
     try:
-        with httpx.Client(timeout=45) as client:
-            if mode == "slow":
+        with httpx.Client(timeout=MODEL_TIMEOUT) as client:
+            if mode == "precise":
+                candidates, tiles = collect_posters_precise(
+                    client, data, key.get_secret_value(), model, settings.poster_agent_base_url,
+                    settings.poster_agent_max_output_tokens,
+                )
+            elif mode == "slow":
                 candidates, tiles = collect_posters_tiled(
                     client, prepared, key.get_secret_value(), model, settings.poster_agent_base_url,
                     settings.poster_agent_max_output_tokens, settings.poster_tile_wait_seconds,
@@ -265,11 +372,14 @@ def analyze_poster(
         raise HTTPException(502, f"The vision provider could not analyze this image: {error}") from error
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
         raise HTTPException(502, "The vision provider could not analyze this image") from error
+    read_at = time.monotonic()
     try:
-        with httpx.Client(timeout=45) as client, engine.begin() as conn:
+        with httpx.Client(timeout=MODEL_TIMEOUT) as client, engine.begin() as conn:
             matched, shared, auto_publish, extracted = match_posters(
                 conn, user_id, candidates, share_events, client, settings,
             )
+        logger.info("[poster] %s read %d events in %.1fs, matched them in %.1fs", mode, len(candidates),
+                    read_at - started, time.monotonic() - read_at)
     except LookupError as error:
         raise HTTPException(404, str(error)) from error
     except ModelUnavailable as error:
