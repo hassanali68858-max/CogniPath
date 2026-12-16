@@ -136,7 +136,8 @@ def event_summary(event) -> dict:
     return {
         "title": event.title, "organizer": event.organizer, "venue": event.venue, "city": event.city,
         "start": event.start, "end": event.end, "time_note": event.time_note,
-        "topics": event.topics, "languages": event.languages, "online": event.online, "url": event.url,
+        "topics": event.topics, "languages": event.languages, "language_inferred": event.language_inferred,
+        "online": event.online, "url": event.url,
     }
 
 

@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .assessment import collect_knowledge
 from .db import Settings, events, preferences
+from .llm import MODEL_TIMEOUT
 from .models import EventCandidate
 from .recommendations import HELSINKI, publish, refresh
 from .service import queue_nightly, run_next
@@ -72,7 +73,7 @@ def main():
             httpx.Client(
                 timeout=10, base_url=settings.event_planner_url, headers=settings.planner_headers(),
             ) as planner,
-            httpx.Client(timeout=45) as model_client,
+            httpx.Client(timeout=MODEL_TIMEOUT) as model_client,
         ):
             match = partial(match_nightly, engine, planner, model_client)
             while True:

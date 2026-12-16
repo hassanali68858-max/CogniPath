@@ -77,7 +77,15 @@ runs on a different address. Save the user's preferences first.
 
 - `POST /recommendations/{user_id}/refresh` scores upcoming events against the
   latest saved preferences. It saves up to 20 matches in the next 28 days and
-  automatically attempts delivery when `auto_publish` is enabled.
+  automatically attempts delivery when `auto_publish` is enabled. It waits for
+  the result, which can take minutes with many events.
+- `POST /recommendations/{user_id}/runs` does the same refresh in the background
+  and returns `{"run_id", "status": "queued"}` at once (HTTP 202). Poll
+  `GET /recommendations/{user_id}/runs/{run_id}` until `status` is `succeeded`
+  or `failed`, then read `GET /recommendations/{user_id}`. A finished run has
+  `result` (`recommendations`, `recommended`, `delivery`) or `error`. A user has
+  at most one active run; starting another returns the active one. Runs live in
+  the API process, so a restart marks unfinished runs as failed.
 - `GET /recommendations/{user_id}` returns the saved shortlist with reasons
   and delivery status.
 - `POST /recommendations/{user_id}/publish` sends all current recommendations
@@ -105,6 +113,11 @@ In Swagger, call `POST /poster-analysis/{user_id}` with a signed-in user's token
 an `image` file, and optional `share_events` set to `true` or `false`.
 Accepted images are JPEG, PNG, or WebP, up to 10 MB and 30 megapixels.
 The request waits for analysis and returns the uploader's ranked matches.
+
+Set `mode` to `precise` (experimental) to find each poster on the board first,
+then read every poster on its own at full resolution, all in parallel, with a
+whole-board read as a safety check (`collectors/poster_precise.py`). The
+response's `tiles` list then has one status entry per poster.
 
 Set `mode` to `quick` (default) to analyze the whole photo in one request, or
 `slow` to split it into a 3x3 grid of overlapping tiles and analyze each tile
@@ -147,6 +160,11 @@ provider set the corresponding `COLLECTION_AGENT_BASE_URL`,
 `https://api.openai.com/v1`. Model settings are reloaded on each analysis,
 refresh, and nightly matching run. Older `LLM_API_KEY` and
 `EVENT_VISION_MODEL` settings remain fallback settings for the poster model.
+
+The collection and recommendation models get up to 20 events per request
+(`BATCH_SIZE` in `assessment.py`), and up to 6 requests run at the same time
+(`PARALLEL_REQUESTS`). These suit a paid API. For a free tier with small
+per-minute limits, set `BATCH_SIZE = 5` and `PARALLEL_REQUESTS = 1`.
 
 When the collection model infers a missing language, the catalog and
 recommendations show it in `languages` with `language_inferred: true`.
