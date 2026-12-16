@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { GraduationCap, Loader2, MessageSquare, Route, Send, BookOpen } from 'lucide-react';
+import { GraduationCap, Loader2, MessageSquare, Pencil, Route, Send, BookOpen } from 'lucide-react';
 
 import { useUser } from '@/components/UserProvider';
 import { tutorApi, type TopicStatus, type TutorContext, type TutorReport } from '@/lib/cognipath/tutor-api';
@@ -110,7 +110,10 @@ export default function TutorPageView() {
               <Warnings report={report} />
               <Credits report={report} />
               <div className="row" style={{ marginTop: 16 }}>
-                <button className="btn small" onClick={() => setEditingStudies(true)}>Edit studies</button>
+                <button className="btn primary" onClick={() => setEditingStudies(true)}>
+                  <Pencil size={16} />
+                  Edit studies
+                </button>
               </div>
             </section>
 

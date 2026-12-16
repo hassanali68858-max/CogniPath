@@ -1,0 +1,141 @@
+/* Settings page. Colours come from the theme tokens (globals.css / theme.css), so light and dark both work. */
+
+.set-wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 20px 56px;
+}
+
+.set-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.set-back:hover { color: var(--text); }
+
+.set-title { margin: 14px 0 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.set-sub { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
+.set-sub b { color: var(--text); font-weight: 600; }
+.set-legend { margin: 4px 0 0; font-size: 12px; color: var(--text-3); }
+
+.set-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 24px; }
+
+/* Section list: a scrolling row on small screens, a sticky column on wide ones */
+.set-nav {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -20px;
+  padding: 8px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+.set-nav::-webkit-scrollbar { display: none; }
+
+.set-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.set-link:hover { background: var(--surface-2); color: var(--text); }
+.set-link.on { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 600; box-shadow: var(--shadow-sm); }
+.set-link.on svg { color: var(--brand); }
+.set-link svg { flex-shrink: 0; }
+.set-link.out { color: var(--text-3); }
+.set-nav-sep { display: none; }
+
+@media (min-width: 1024px) {
+  .set-grid { grid-template-columns: 230px minmax(0, 1fr); gap: 32px; }
+  .set-nav {
+    flex-direction: column;
+    align-self: start;
+    top: 24px;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    border: 0;
+  }
+  .set-nav-sep { display: block; height: 1px; margin: 8px 4px; background: var(--border); }
+}
+
+/* Section cards */
+.set-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: var(--shadow-sm);
+  scroll-margin-top: 70px;
+}
+.set-card + .set-card { margin-top: 20px; }
+
+.set-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 18px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+.set-ico {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+.set-card-head h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); }
+.set-card-head p { margin: 3px 0 0; font-size: 13px; color: var(--text-2); }
+
+/* Save bar */
+.set-save {
+  position: sticky;
+  bottom: 12px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.set-status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.set-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); }
+.set-dot.dirty { background: var(--warn); }
+.set-error { margin-top: 16px; }
+
+@media (max-width: 640px) {
+  .set-card { padding: 20px 16px; }
+  .set-title { font-size: 26px; }
+}
