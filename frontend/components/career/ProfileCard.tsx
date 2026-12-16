@@ -114,46 +114,7 @@ export function ProfileCard() {
         <Target size={18} className="muted" />
         <div className="grow">
           <h2>Job preferences</h2>
-          <p>
-            What your CV cannot tell the agent.{" "}
-            {profile.saved
-              ? ""
-              : profile.from_student_profile
-                ? "Filled in from your student profile. Check it and press Save preferences."
-                : "Nothing saved yet."}
-          </p>
-        </div>
-      </div>
-
-      <div className="fields">
-        <label className="field">
-          <span className="field-label">Target job title</span>
-          <input
-            value={profile.target_title}
-            placeholder="e.g. Data Scientist"
-            onChange={(e) => setProfile({ ...profile, target_title: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span className="field-label">Countries</span>
-          <input value={countries} placeholder="e.g. FI, SE" onChange={(e) => setCountries(e.target.value)} />
-          <span className="field-hint">Comma separated country codes</span>
-        </label>
-      </div>
-
-      <div className="field" style={{ marginTop: 14 }}>
-        <span className="field-label">Job type</span>
-        <div className="chips">
-          {JOB_TYPES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              className={`chip${profile.job_types.includes(t) ? " career-on" : ""}`}
-              onClick={() => toggleType(t)}
-            >
-              {t}
-            </button>
-          ))}
+          <p>Taken from your profile, so jobs are picked to fit you.</p>
         </div>
         <Link href="/settings" className="small" style={{ fontWeight: 600 }}>Edit in Settings</Link>
       </div>
