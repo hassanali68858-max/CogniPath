@@ -11,9 +11,10 @@ from shared.contracts import ActivityProposal, ActivityType, ObjectiveValue, Sou
 from ..catalog import Catalog, Course, CourseOffering, TutorContext
 from ..proposal_helpers import SINGLE_SESSION, window_until
 from ..student import StudentProfile
+from .decisions import interest_match
 from .models import ModuleProgress, UpcomingCourse
 from .progress import module_progress, needed_courses
-from .scoring import MIN_RECOMMENDATION_SCORE, interest_fit, interest_reason, join_clauses, study_value
+from .scoring import MIN_RECOMMENDATION_SCORE, join_clauses, study_value
 
 DEGREE_WEIGHT = 0.6
 INTEREST_WEIGHT = 0.4
@@ -21,7 +22,6 @@ VALUE_IN_PLAN = 0.9
 VALUE_MANDATORY = 0.9
 VALUE_PREREQUISITE = 0.8
 VALUE_MODULE_GAP = 0.6
-MAX_COURSE_RECOMMENDATIONS = 4
 REGISTRATION_MIN = 30
 
 
@@ -47,24 +47,24 @@ def recommend_courses(profile: StudentProfile, context: TutorContext) -> list[Ac
         if course.code in taken or offering is None or not _is_eligible(course, profile):
             continue
         degree, reasons = _degree_value(course, profile, mandatory, needed_before, gaps)
-        fit, matched = interest_fit(course.tags, profile.interests)
-        if matched:
-            reasons.append(interest_reason(matched))
+        fit, interest_reasons = interest_match(course.tags, profile, catalog)
+        reasons += interest_reasons
         # Interest can raise a course but not push a degree requirement below its own value.
         score = max(degree, DEGREE_WEIGHT * degree + INTEREST_WEIGHT * fit)
         if score >= MIN_RECOMMENDATION_SCORE:
             candidates.append(_Candidate(course, offering, score, reasons))
 
     candidates.sort(key=lambda c: (-c.score, c.course.code))
-    return [_registration_proposal(c, profile, context) for c in candidates[:MAX_COURSE_RECOMMENDATIONS]]
+    return [_registration_proposal(c, profile, context) for c in candidates]
 
 
 def upcoming_courses(profile: StudentProfile, catalog: Catalog, today: date) -> list[UpcomingCourse]:
-    """Courses not taken yet that start on or after ``today``, soonest first."""
+    """Courses not taken yet whose registration is still open on ``today``, soonest first."""
     taken = profile.completed_codes | profile.enrolled_codes
     upcoming = []
     for course in catalog.courses:
-        offering = min((o for o in course.offerings if o.start >= today), key=lambda o: o.start, default=None)
+        open_offerings = (o for o in course.offerings if o.registration_deadline >= today)
+        offering = min(open_offerings, key=lambda o: o.start, default=None)
         if course.code in taken or offering is None:
             continue
         upcoming.append(
@@ -94,9 +94,7 @@ def _needed_before(needed: set[str], profile: StudentProfile, catalog: Catalog) 
 
 
 def _next_offering(course: Course, context: TutorContext) -> Optional[CourseOffering]:
-    open_offerings = [
-        o for o in course.offerings if context.today <= o.registration_deadline <= context.lookahead_end
-    ]
+    open_offerings = [o for o in course.offerings if context.today <= o.registration_deadline <= context.lookahead_end]
     return min(open_offerings, key=lambda o: o.registration_deadline, default=None)
 
 

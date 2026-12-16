@@ -1,9 +1,11 @@
 """What the Tutor Agent knows about one student.
 
-Field origin (check again when the Sisu connection is built):
-- "Sisu": expected to be importable from the student's Sisu study plan.
+Field origin:
+- "Sisu": in the student's Sisu study plan. Reading it needs JYU integration access, so the
+  student enters it in the Tutor's study setup instead (see ``studies.py``).
 - "student": the student enters it in CogniPath.
 - "CogniPath": CogniPath records it itself (quiz results).
+- "Planner": the student's accept and reject decisions on Tutor suggestions.
 """
 
 from __future__ import annotations
@@ -22,7 +24,7 @@ class CourseAttainment(BaseModel):
     code: str
     credits: float = Field(..., gt=0)
     grade: Optional[int] = Field(None, ge=0, le=5)  # None = pass/fail
-    completed_on: date
+    completed_on: Optional[date] = None  # not used by the Tutor
 
 
 class Enrollment(BaseModel):
@@ -55,6 +57,15 @@ class QuizAttempt(BaseModel):
         return self.correct / self.total
 
 
+class PlannerDecisions(BaseModel):
+    """Tutor suggestions the student accepted or rejected in the Planner."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    accepted: set[str] = Field(default_factory=set)  # proposal ids
+    rejected: set[str] = Field(default_factory=set)
+
+
 class StudentProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -63,11 +74,13 @@ class StudentProfile(BaseModel):
     study_start: date  # Sisu
     target_graduation: date  # student
     completed: list[CourseAttainment] = Field(default_factory=list)  # Sisu
+    other_credits: float = Field(0.0, ge=0)  # Sisu: completed credits from courses the catalog does not list
     enrolled: list[Enrollment] = Field(default_factory=list)  # Sisu
     planned: list[str] = Field(default_factory=list)  # Sisu: course codes in the study plan, not yet taken
     interests: list[str] = Field(default_factory=list)  # student: lower-case tags, e.g. "knowledge-graphs"
     languages: list[str] = Field(default_factory=lambda: ["en"])  # student: ISO 639-1 codes
     quiz_history: list[QuizAttempt] = Field(default_factory=list)  # CogniPath
+    decisions: PlannerDecisions = Field(default_factory=PlannerDecisions)  # Planner
 
     @field_validator("interests", "languages")
     @classmethod
@@ -90,4 +103,4 @@ class StudentProfile(BaseModel):
 
     @property
     def completed_credits(self) -> float:
-        return sum(c.credits for c in self.completed)
+        return sum(c.credits for c in self.completed) + self.other_credits

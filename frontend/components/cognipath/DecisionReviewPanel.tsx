@@ -21,7 +21,7 @@ interface Props {
 const sources = (list: string[]) => list.map((a) => SOURCE_LABELS[a as keyof typeof SOURCE_LABELS] ?? a).join(' and ');
 
 function Actions({ item, disabled, onDecide }: { item: ScheduledItem; disabled: boolean; onDecide: Props['onDecide'] }) {
-  const btn = 'inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-40';
+  const btn = 'inline-flex h-10 w-10 items-center justify-center rounded-full transition-colors sm:h-8 sm:w-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-slate-900 disabled:opacity-40';
   const d = item.decision;
   return (
     <div className="flex items-center gap-1">
@@ -101,7 +101,7 @@ export default function DecisionReviewPanel({ items, dropped, commitments, readO
 
   return (
     <aside aria-label="Review decisions" className={cn('flex flex-col rounded-2xl bg-slate-100/70 ring-1 ring-slate-900/5', className)}>
-      <div className="px-5 pt-5">
+      <div className="px-4 pt-5 sm:px-5">
         <h2 className="font-display text-lg font-semibold text-slate-900">Review your plan</h2>
         <p className="mt-0.5 text-sm text-slate-600">Accept what works, reject what does not, then re-plan.</p>
         <div role="tablist" className="mt-3 inline-flex rounded-full bg-white p-1 ring-1 ring-slate-900/5">
@@ -116,7 +116,7 @@ export default function DecisionReviewPanel({ items, dropped, commitments, readO
         )}
       </div>
 
-      <div className="mt-4 flex-1 overflow-y-auto px-5 pb-4 lg:max-h-110">
+      <div className="mt-4 flex-1 overflow-y-auto px-4 pb-4 sm:px-5 max-h-[60vh] lg:max-h-110">
         {tab === 'planned' ? (
           <>
             {items.length === 0 ? (

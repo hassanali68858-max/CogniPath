@@ -1,7 +1,7 @@
 """Question generators. The rest of the Quiz Agent depends only on ``QuestionGenerator``.
 
 ``TemplateQuestionGenerator`` needs no LLM, so tests and demos always work.
-``llm.OllamaQuestionGenerator`` implements the same protocol with a local LLM.
+``llm.LLMQuestionGenerator`` implements the same protocol with a language model.
 """
 
 from __future__ import annotations

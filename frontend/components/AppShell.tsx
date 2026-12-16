@@ -1,114 +1,33 @@
 "use client";
 
-import { CalendarCheck, CircleCheckBig, CircleDashed, Compass, Inbox, SlidersHorizontal, Sparkles } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut, useSession } from "next-auth/react";
 
 import { NextStep } from "./NextStep";
-import { useStatus } from "./StatusProvider";
-import { useUser } from "./UserProvider";
+import { TopBar } from "./TopBar";
 
-// pages that bring their own layout (no sidebar)
-const NO_SHELL = ["/cognipath", "/login", "/signup", "/onboarding", "/settings"];
+// pages without the top bar (account flow)
+const NO_SHELL = ["/login", "/signup", "/onboarding", "/settings"];
+// pages that carry their own width and spacing
+const OWN_LAYOUT = ["/cognipath"];
+// pages of the older planning flow, where the "Next step" hint helps
+const SHOW_NEXT_STEP = ["/start", "/profile", "/suggestions", "/plan"];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { status } = useStatus();
-  const { userId } = useUser();
-  const { data: session } = useSession();
+  if (NO_SHELL.some((p) => path === p)) return <>{children}</>;
 
-  if (NO_SHELL.some((p) => path === p)) {
-    return <>{children}</>;
-  }
-  const pending = status.plan?.items.filter((i) => i.decision === "pending").length ?? 0;
-  const steps = [
-    { href: "/", label: "Start", icon: Compass, done: !!status.profile || status.proposals.length > 0, hint: "Overview" },
-    {
-      href: "/profile",
-      label: "About you",
-      icon: SlidersHorizontal,
-      done: !!status.profile,
-      hint: status.profile ? `${status.profile.busy_blocks.length} commitments` : "Not set up",
-    },
-    {
-      href: "/suggestions",
-      label: "Suggestions",
-      icon: Inbox,
-      done: status.proposals.length > 0,
-      hint: `${status.proposals.length} from agents`,
-    },
-    {
-      href: "/plan",
-      label: "Your plan",
-      icon: CalendarCheck,
-      done: !!status.plan && pending === 0,
-      hint: status.plan ? (pending ? `${pending} to review` : "All decided") : "Not made yet",
-    },
-  ];
-
+  const own = OWN_LAYOUT.includes(path);
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <Link href="/" className="brand">
-          <span className="brand-mark">
-            <Sparkles size={16} />
-          </span>
-          <span>
-            CogniPath
-            <small>Planner</small>
-          </span>
-        </Link>
-
-        <nav className="steps-nav">
-          {steps.map((s, i) => {
-            const Icon = s.icon;
-            return (
-              <Link key={s.href} href={s.href} className={`step-link${path === s.href ? " active" : ""}`}>
-                <span className="step-icon">
-                  <Icon size={17} />
-                </span>
-                <span className="step-text">
-                  <span>
-                    {i > 0 && <span className="step-num">{i}</span>}
-                    {s.label}
-                  </span>
-                  <small>{status.loading ? "…" : s.hint}</small>
-                </span>
-                {i > 0 &&
-                  (s.done ? (
-                    <CircleCheckBig size={16} className="step-done" />
-                  ) : (
-                    <CircleDashed size={16} className="step-todo" />
-                  ))}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="sidebar-foot">
-          <span className="field-label">Signed in</span>
-          <div className="small" style={{ marginBottom: 8 }}>
-            <b>{session?.user?.name || session?.user?.email || userId}</b>
-          </div>
-          <div className="row" style={{ marginBottom: 10 }}>
-            <Link href="/settings" className="btn small">
-              Settings
-            </Link>
-            <button className="btn small" type="button" onClick={() => signOut({ callbackUrl: "/login" })}>
-              Sign out
-            </button>
-          </div>
-          <span className={`backend-dot ${status.backend ? "up" : "down"}`}>
-            {status.backend ? "Backend connected" : "Backend offline"}
-          </span>
+    <div className="cognipath-dashboard min-h-screen bg-[var(--bg)] text-slate-900">
+      <TopBar />
+      {own ? (
+        children
+      ) : (
+        <div className="content" style={{ marginLeft: "auto", marginRight: "auto" }}>
+          {SHOW_NEXT_STEP.includes(path) && <NextStep />}
+          <main>{children}</main>
         </div>
-      </aside>
-
-      <div className="content">
-        <NextStep />
-        <main>{children}</main>
-      </div>
+      )}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 :root {
   --font: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --bg: #f4f5f9;
+  --bg: #f6f7f9;
   --surface: #ffffff;
   --surface-2: #f8f9fc;
   --border: #e4e7ef;
@@ -45,40 +45,9 @@
   --radius-sm: 9px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0d1017;
-    --surface: #151a23;
-    --surface-2: #1b212c;
-    --border: #262d3a;
-    --border-strong: #354055;
-    --text: #e9edf5;
-    --text-2: #aeb7c7;
-    --text-3: #7a8497;
-    --brand: #7c70ff;
-    --brand-2: #a78bfa;
-    --brand-soft: #241f4d;
-    --brand-text: #b4adff;
-    --ok: #34c486;
-    --ok-soft: #12321f;
-    --bad: #f07070;
-    --bad-soft: #3a1a1c;
-    --warn: #f0b04a;
-    --warn-soft: #3a2a10;
-    --event: #f59a46;
-    --event-soft: #3a2614;
-    --tutor: #5f95f5;
-    --tutor-soft: #172a4a;
-    --career: #34c486;
-    --career-soft: #123224;
-    --user: #a78bfa;
-    --user-soft: #2b2048;
-    --study: #5f95f5;
-    --social: #f59a46;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
-    --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.5);
-  }
-}
+/* One light theme for the whole app (the dark variant was removed so every page looks the same). */
+:root { color-scheme: light; }
+
 
 /* ============ base ============ */
 * {
@@ -426,11 +395,12 @@ code {
 
 /* ============ cards ============ */
 .card {
+  min-width: 0;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-  padding: 20px;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.05);
+  padding: 24px;
 }
 
 .card + .card {
@@ -442,6 +412,7 @@ code {
 }
 
 .card-head {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -606,6 +577,8 @@ code {
 input,
 select,
 textarea {
+  max-width: 100%;
+  min-width: 0;
   font: inherit;
   color: var(--text);
   background: var(--surface);
@@ -1504,6 +1477,7 @@ a.journey-card:hover {
 }
 
 .week-tabs {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1839,7 +1813,7 @@ details.options[open] summary {
 /* ============ responsive ============ */
 @media (max-width: 1180px) {
   .plan-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .review {
@@ -1904,3 +1878,41 @@ details.options[open] summary {
 .decide .icon-btn.on:disabled {
   opacity: 1;
 }
+
+/* Required / optional marks on form labels (see components/FieldMark.tsx) */
+.req-mark { margin-left: 3px; color: #dc2626; font-weight: 700; }
+.opt-mark { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-3); white-space: nowrap; }
+
+/* On/off toggle switch (components/Switch.tsx) */
+.switch-row { display: flex; align-items: center; gap: 12px; }
+.switch {
+  position: relative; flex: none; width: 44px; height: 26px; padding: 0;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--border-strong); transition: background 0.18s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: transform 0.18s;
+}
+.switch[aria-checked="true"] { background: var(--brand); }
+.switch[aria-checked="true"]::after { transform: translateX(18px); }
+.switch:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.switch-label { cursor: pointer; font-size: 13px; }
+.switch-hint { display: block; margin-top: 2px; font-size: 12px; color: var(--text-3); }
+@media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
+/* Calendar blocks: the title is always shown, and so is the NEW / MOVED label.
+   Tall blocks: label, then title, then time. Blocks under about 45 minutes: one-line title (cut with "..."),
+   and the label sits in front of the time on the line below. Blocks under about 25 minutes: title only, label as a dot. */
+.block .tag { margin: 0 4px 0 0; vertical-align: 1px; }
+.block .tag.new { color: var(--ok); }
+.block .tag.moved { color: var(--warn); }
+.block.compact { padding: 2px 2px 1px 5px; }
+.block.compact b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.block.compact .t { display: block; font-size: 10px; line-height: 1.2; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; }
+.block.compact .t .tag { margin-right: 3px; padding: 0 3px; font-size: 8px; vertical-align: 0; }
+.block.short { padding-top: 1px; padding-bottom: 0; }
+.block.short .tag { font-size: 0; width: 7px; height: 7px; padding: 0; border-radius: 50%; display: inline-block; margin-right: 5px; vertical-align: 1px; }
+.block.short .tag.new { background: var(--ok); }
+.block.short .tag.moved { background: var(--warn); }

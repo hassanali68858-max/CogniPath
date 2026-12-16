@@ -16,6 +16,15 @@ const OWNED_PATHS = [
 ];
 
 /**
+ * The Career and Event agents run as separate services. The browser reaches them as
+ * /api/career/... and /api/event/...; only these routes are allowed, and the student id in each
+ * must be the logged-in student. (Event operator routes - ingestion, admin reset - are not exposed.)
+ */
+const CAREER_PATHS = /^career\/(?:profile|cv|plan|run|apply|tracker|matches|jobs|calendar)\/([^/]+)(?:\/|$)/;
+const EVENT_PATHS = /^event\/(?:preferences|recommendations|poster-analysis)\/([^/]+)(?:\/|$)/;
+const EVENT_CATALOG = 'event/events';
+
+/**
  * Plans and runs are named "<student id>-<time>-<code>[-<mode>]" by the Planner, so their owner can
  * be read from the id. Without this rule any logged-in student could open, decide on or re-plan
  * another student's plan by id.
@@ -49,8 +58,24 @@ export function checkAccess(
   if (path === 'health') return { ok: true };
   if (!userId) return deny(401, 'Please log in.');
 
+  // "u1/../u2" would pass the owner checks below but be resolved to u2 by fetch(), so refuse it.
+  if (path.split('/').some((part) => part === '.' || part === '..' || part.includes('\\'))) {
+    return deny(400, 'Bad path.');
+  }
+
   // Account and login routes are for the server only: the browser never talks to them.
   if (path === 'accounts' || path.startsWith('accounts/')) return deny(404, 'Not found.');
+
+  if (path === 'career' || path.startsWith('career/')) {
+    const owner = CAREER_PATHS.exec(path)?.[1];
+    if (!owner) return deny(404, 'Not found.');
+    if (owner !== userId) return deny(403, 'That belongs to another student.');
+  }
+  if (path === 'event' || path.startsWith('event/')) {
+    const owner = EVENT_PATHS.exec(path)?.[1];
+    if (owner === undefined && path !== EVENT_CATALOG) return deny(404, 'Not found.');
+    if (owner !== undefined && owner !== userId) return deny(403, 'That belongs to another student.');
+  }
 
   // Demo tools reset and fill student001. Nobody else may trigger that.
   if (path.startsWith('demo/') && path !== 'demo/info' && userId !== demoUser) {
@@ -73,4 +98,14 @@ export function checkAccess(
   if (idsInBody(body).some((id) => id !== userId)) return deny(403, 'That belongs to another student.');
 
   return { ok: true };
+}
+
+/** Which service a gateway path belongs to, and the path to call on it. */
+export function upstreamFor(
+  path: string,
+  urls: { backend: string; career: string; event: string },
+): { base: string; path: string; service: 'backend' | 'career' | 'event' } {
+  if (path.startsWith('career/')) return { base: urls.career, path: path.slice('career/'.length), service: 'career' };
+  if (path.startsWith('event/')) return { base: urls.event, path: path.slice('event/'.length), service: 'event' };
+  return { base: urls.backend, path, service: 'backend' };
 }

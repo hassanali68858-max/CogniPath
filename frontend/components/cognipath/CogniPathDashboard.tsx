@@ -13,18 +13,21 @@ import {
   Languages,
   Loader2,
   MapPin,
-  Route,
 } from 'lucide-react';
-import { MOCK_MATCHES } from '@/lib/cognipath/mock-data';
+
+import { mondayOf } from '@/lib/cognipath/commitments';
 import { nowISO } from '@/lib/cognipath/theme';
 import { usePlanner } from '@/lib/cognipath/use-planner';
 import { addDays, dayLabel, rangeLabel } from '@/lib/format';
-import AccountMenu from './AccountMenu';
 import WeeklyCalendarGrid from './WeeklyCalendarGrid';
 import PlanVersionSwitcher from './PlanVersionSwitcher';
 import DecisionReviewPanel from './DecisionReviewPanel';
+import PlanTools from './PlanTools';
 import TutorProgressCard from './TutorProgressCard';
-import CareerSkillGapCard from './CareerSkillGapCard';
+import CareerMatchesLive from './CareerMatchesLive';
+import EventMatchesLive from './EventMatchesLive';
+import AgentHub from './AgentHub';
+import ProfileNudge from './ProfileNudge';
 import { api } from '@/lib/api';
 import type { StudentProfile } from '@/lib/types';
 import { useUser } from '@/components/UserProvider';
@@ -32,6 +35,63 @@ import { useUser } from '@/components/UserProvider';
 const card = 'rounded-2xl bg-white p-6 ring-1 ring-slate-900/5';
 
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
+const TONES = {
+  blue: { bar: 'bg-blue-500', badge: 'bg-blue-50 text-blue-600', pill: 'bg-blue-50 text-blue-800' },
+  green: { bar: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-600', pill: 'bg-emerald-50 text-emerald-800' },
+  orange: { bar: 'bg-orange-500', badge: 'bg-orange-50 text-orange-600', pill: 'bg-orange-50 text-orange-800' },
+  violet: { bar: 'bg-violet-500', badge: 'bg-violet-50 text-violet-600', pill: 'bg-violet-50 text-violet-800' },
+  slate: { bar: '', badge: '', pill: 'bg-slate-100 text-slate-700' },
+} as const;
+type Tone = keyof typeof TONES;
+
+/** A profile card with a coloured top edge, an icon badge and an "Edit" link. */
+function InfoCard({ title, icon, tone, children }: { title: string; icon: React.ReactNode; tone: Exclude<Tone, 'slate'>; children: React.ReactNode }) {
+  const t = TONES[tone];
+  return (
+    <div className="relative overflow-hidden rounded-2xl bg-white p-7 pt-8 ring-1 ring-slate-900/5">
+      <span className={`absolute inset-x-0 top-0 h-1.5 ${t.bar}`} />
+      <div className="mb-7 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${t.badge}`}>{icon}</span>
+          <h3 className="font-display text-base font-semibold text-slate-900">{title}</h3>
+        </div>
+        <Link href="/settings" style={{ color: 'var(--ink-3)' }} className="text-xs font-medium no-underline hover:underline">Edit</Link>
+      </div>
+      <div className="flex flex-col gap-6">{children}</div>
+    </div>
+  );
+}
+
+/** A labelled group. Uses flex gap (not margins), because the old global stylesheet resets margins. */
+function Section({ label, icon, children }: { label: string; icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">{icon}{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-b border-slate-100 pb-4 last:border-0 last:pb-0">
+      <dt className="text-sm text-slate-500">{label}</dt>
+      <dd className="m-0 text-sm font-semibold text-slate-900">{value}</dd>
+    </div>
+  );
+}
+
+function Pills({ items, tone, empty, mono }: { items: string[]; tone: Tone; empty: string; mono?: boolean }) {
+  if (!items.length) return <p className="text-sm text-slate-400">{empty}</p>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {items.map((i) => (
+        <span key={i} className={`rounded-full px-3 py-1.5 text-xs font-medium ${TONES[tone].pill} ${mono ? 'font-mono' : ''}`}>{i}</span>
+      ))}
+    </div>
+  );
+}
 
 function ProfileOverview({
   profile,
@@ -74,123 +134,62 @@ function ProfileOverview({
         </p>
       </div>
 
-      {!profile.onboarded && (
-        <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
-          Your profile setup is not complete yet.
-        </div>
-      )}
+      <ProfileNudge profile={profile} />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div className={card}>
-          <div className="flex items-center gap-2 text-slate-500">
-            <GraduationCap size={19} />
-            <h3 className="font-semibold text-slate-900">My Studies</h3>
+        <InfoCard title="My Studies" icon={<GraduationCap size={20} />} tone="blue">
+          <div className="flex flex-col gap-1.5">
+            <p className="font-display text-lg font-semibold leading-snug text-slate-900">{profile.studies.programme || 'Programme not set'}</p>
+            <p className="text-sm text-slate-500">{profile.studies.university || 'University not set'}</p>
           </div>
-          <p className="mt-3 font-medium">
-            {profile.studies.programme || 'Programme not set'}
-          </p>
-          <p className="mt-1 text-sm text-slate-500">
-            {profile.studies.university || 'University not set'}
-          </p>
-          <p className="mt-2 text-sm text-slate-600">
-            Degree: {profile.studies.degree_level || 'Not specified'}
-          </p>
-          <p className="mt-1 text-sm text-slate-600">
-            Graduation: {profile.studies.expected_graduation || 'Not set'}
-          </p>
-          <div className="mt-3 border-t pt-3">
-            <p className="text-xs font-semibold text-slate-500">CURRENT COURSES</p>
-            <p className="mt-1 text-sm">
-              {profile.studies.current_courses.join(', ') || 'No courses added'}
-            </p>
-          </div>
-        </div>
+          <dl className="flex flex-col gap-4">
+            <Row label="Degree" value={profile.studies.degree_level ? profile.studies.degree_level[0].toUpperCase() + profile.studies.degree_level.slice(1) : 'Not specified'} />
+            <Row label="Graduation" value={profile.studies.expected_graduation || 'Not set'} />
+          </dl>
+          <Section label="Current courses">
+            <Pills items={profile.studies.current_courses} tone="blue" empty="No courses added" mono />
+          </Section>
+        </InfoCard>
 
-        <div className={card}>
-          <div className="flex items-center gap-2 text-slate-500">
-            <Briefcase size={19} />
-            <h3 className="font-semibold text-slate-900">Career Goals</h3>
-          </div>
-          <p className="mt-3 text-xs font-semibold text-slate-500">TARGET ROLES</p>
-          <p className="mt-1 text-sm">
-            {profile.career.target_roles.join(', ') || 'Not specified'}
-          </p>
-          <p className="mt-3 text-xs font-semibold text-slate-500">SKILLS</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {profile.career.skills.length ? (
-              profile.career.skills.map((skill) => (
-                <span key={skill} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">
-                  {skill}
+        <InfoCard title="Career Goals" icon={<Briefcase size={20} />} tone="green">
+          <Section label="Target roles"><Pills items={profile.career.target_roles} tone="green" empty="Not specified" /></Section>
+          <Section label="Skills"><Pills items={profile.career.skills} tone="green" empty="No skills added" /></Section>
+          <Section label="Countries"><Pills items={profile.career.countries} tone="slate" empty="Not specified" /></Section>
+        </InfoCard>
+
+        <InfoCard title="My Interests" icon={<Heart size={20} />} tone="orange">
+          <Pills items={profile.interests} tone="orange" empty="No interests added" />
+          <Section label="Languages" icon={<Languages size={13} />}>
+            <Pills items={profile.languages.map((l) => l.toUpperCase())} tone="slate" empty="Not specified" />
+          </Section>
+          <Section label="Location" icon={<MapPin size={13} />}>
+            <p className="text-sm font-medium text-slate-800">{[profile.city, profile.country].filter(Boolean).join(', ') || 'Not set'}</p>
+          </Section>
+        </InfoCard>
+
+        <InfoCard title="My Availability" icon={<CalendarClock size={20} />} tone="violet">
+          <dl className="flex flex-col gap-4">
+            <Row label="Day" value={`${availability.day_start.slice(0, 5)} – ${availability.day_end.slice(0, 5)}`} />
+            <Row label="Evening from" value={availability.evening_after.slice(0, 5)} />
+            <Row label="Daily limit" value={`${availability.daily_cap_min} min`} />
+          </dl>
+          <Section label="Free weekdays">
+          <div className="flex gap-1.5" aria-label="Free weekdays">
+            {WEEKDAYS.map((d, i) => {
+              const free = availability.free_weekdays.includes(i);
+              return (
+                <span key={d} title={d + (free ? ' (free)' : '')}
+                  className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold ${free ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
+                  {d[0]}
                 </span>
-              ))
-            ) : (
-              <span className="text-sm text-slate-500">No skills added</span>
-            )}
+              );
+            })}
           </div>
-          <p className="mt-3 text-sm text-slate-600">
-            Countries: {profile.career.countries.join(', ') || 'Not specified'}
+          <p className="text-xs text-slate-500">
+            {availability.free_weekdays.length ? availability.free_weekdays.map((d) => WEEKDAYS[d] ?? `Day ${d}`).join(', ') : 'No free days set'}
           </p>
-        </div>
-
-        <div className={card}>
-          <div className="flex items-center gap-2 text-slate-500">
-            <Heart size={19} />
-            <h3 className="font-semibold text-slate-900">My Interests</h3>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {profile.interests.length ? (
-              profile.interests.map((interest) => (
-                <span key={interest} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">
-                  {interest}
-                </span>
-              ))
-            ) : (
-              <span className="text-sm text-slate-500">No interests added</span>
-            )}
-          </div>
-          <div className="mt-4 flex items-center gap-2 text-slate-500">
-            <Languages size={17} />
-            <span className="text-xs font-semibold">LANGUAGES</span>
-          </div>
-          <p className="mt-1 text-sm">
-            {profile.languages.join(', ') || 'Not specified'}
-          </p>
-          <div className="mt-3 flex items-center gap-2 text-sm text-slate-600">
-            <MapPin size={16} />
-            {profile.city || 'City not set'}, {profile.country}
-          </div>
-        </div>
-
-        <div className={card}>
-          <div className="flex items-center gap-2 text-slate-500">
-            <CalendarClock size={19} />
-            <h3 className="font-semibold text-slate-900">My Availability</h3>
-          </div>
-          <div className="mt-3 space-y-2 text-sm">
-            <p>
-              <span className="text-slate-500">Day:</span>{' '}
-              {availability.day_start.slice(0, 5)}–{availability.day_end.slice(0, 5)}
-            </p>
-            <p>
-              <span className="text-slate-500">Evening from:</span>{' '}
-              {availability.evening_after.slice(0, 5)}
-            </p>
-            <p>
-              <span className="text-slate-500">Daily activity limit:</span>{' '}
-              {availability.daily_cap_min} minutes
-            </p>
-            <div>
-              <p className="text-slate-500">Free weekdays:</p>
-              <p className="mt-1">
-                {availability.free_weekdays.length
-                  ? availability.free_weekdays
-                      .map((day) => WEEKDAYS[day] ?? `Day ${day}`)
-                      .join(', ')
-                  : 'Not specified'}
-              </p>
-            </div>
-          </div>
-        </div>
+          </Section>
+        </InfoCard>
       </div>
 
       <p className="text-xs text-slate-500">
@@ -262,6 +261,7 @@ useEffect(() => {
 
   const weeks = active ? Math.max(1, Math.ceil((Date.parse(active.horizon_end) - Date.parse(active.horizon_start)) / 86_400_000 / 7)) : 1;
   const weekStart = active ? addDays(active.horizon_start, week * 7) : '';
+  const emptyWeekStart = clock ? mondayOf(clock.slice(0, 10)) : ''; // the week shown while there is no plan
 
   // The real clock only means something while it is inside the plan; the demo plan is a fixed fortnight.
   const inPlan = !!active && !!clock && clock.slice(0, 10) >= active.horizon_start && clock.slice(0, 10) < active.horizon_end;
@@ -277,19 +277,13 @@ useEffect(() => {
   }, [active, reference]);
 
   return (
-    <div className="cognipath-dashboard min-h-screen bg-[#F6F7F9] text-slate-900">
-      <header className="sticky top-0 z-40 bg-white/85 ring-1 ring-slate-900/5 backdrop-blur">
-        <div className="mx-auto flex max-w-375 flex-wrap items-center justify-between gap-x-8 gap-y-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white"><Route className="h-4 w-4" /></span>
-            <span className="font-display text-lg font-semibold tracking-tight">CogniPath</span>
-          </div>
-          {p.versions.length > 0 && active && <PlanVersionSwitcher versions={p.versions} activeId={active.id} onChange={p.select} />}
-          <AccountMenu />
-        </div>
-      </header>
+    <div>
 
       <main className="mx-auto max-w-375 space-y-8 px-4 py-6 sm:px-6">
+        {p.versions.length > 0 && active && (
+          <div className="flex justify-end"><PlanVersionSwitcher versions={p.versions} activeId={active.id} onChange={p.select} /></div>
+        )}
+        <AgentHub />
         <ProfileOverview
   profile={studentProfile}
   loading={profileLoading}
@@ -298,7 +292,7 @@ useEffect(() => {
         {p.loading ? (
           <div className="space-y-5" aria-busy="true">
             <div className="h-16 w-80 animate-pulse rounded-2xl bg-slate-200/70" />
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px]">
               <div className="h-140 animate-pulse rounded-2xl bg-slate-200/70" />
               <div className="h-140 animate-pulse rounded-2xl bg-slate-200/70" />
             </div>
@@ -310,23 +304,23 @@ useEffect(() => {
             <button onClick={p.reload} className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700">Try again</button>
           </div>
         ) : !active ? (
-          <div className={`${card} max-w-xl`}>
-            <h1 className="font-display text-2xl font-semibold tracking-tight">No plan yet</h1>
-            <p className="mt-2 text-sm text-slate-600">
-              {p.hasProfile
-                ? 'The agents have shared their suggestions. Make a plan and the Planner will balance study, career and social time for you.'
-                : 'The Planner needs your profile and the agents’ suggestions first. The Start page can load the demo student for you.'}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {p.hasProfile ? (
-                <button onClick={p.makePlan} disabled={p.busy === 'run'} className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 disabled:opacity-60">
-                  {p.busy === 'run' && <Loader2 className="h-4 w-4 animate-spin" />}Make my plan
-                </button>
-              ) : (
-                <Link href="/" className="rounded-full bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">Go to the Start page</Link>
-              )}
+          // No plan yet: show the empty week (with the student's fixed commitments) instead of a "Make my plan" card.
+          clock ? (
+            <div className="space-y-5">
+              <div>
+                <h1 className="font-display text-3xl font-semibold tracking-tight">{dayLabel(emptyWeekStart)} to {dayLabel(addDays(emptyWeekStart, 6))}</h1>
+                <p className="mt-1 text-sm text-slate-600">Nothing planned yet.</p>
+              </div>
+              <WeeklyCalendarGrid
+                className="animate-fade-in"
+                items={[]}
+                commitments={p.commitments}
+                weekStart={emptyWeekStart}
+                today={clock.slice(0, 10)}
+                now={clock}
+              />
             </div>
-          </div>
+          ) : null
         ) : (
           <>
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -354,7 +348,7 @@ useEffect(() => {
               </div>
             )}
 
-            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_440px]">
               <WeeklyCalendarGrid
                 key={active.id}
                 className="animate-fade-in"
@@ -364,26 +358,37 @@ useEffect(() => {
                 today={inPlan ? clock.slice(0, 10) : ''}
                 now={inPlan ? clock : ''}
               />
-              <DecisionReviewPanel
-                className="xl:sticky xl:top-20"
-                items={active.items}
-                dropped={active.dropped_items}
-                commitments={p.commitments}
-                readOnly={p.readOnly}
-                busy={p.busy !== null}
-                onDecide={p.decide}
-                onReplan={p.replan}
-                isReplanning={p.busy === 'replan'}
-              />
+              <div className="w-full min-w-0 space-y-5">
+                <DecisionReviewPanel
+                  items={active.items}
+                  dropped={active.dropped_items}
+                  commitments={p.commitments}
+                  readOnly={p.readOnly}
+                  busy={p.busy !== null}
+                  onDecide={p.decide}
+                  onReplan={p.replan}
+                  isReplanning={p.busy === 'replan'}
+                />
+                <PlanTools
+                  plan={p.activePlan}
+                  userId={p.userId}
+                  readOnly={p.readOnly}
+                  busy={p.busy !== null}
+                  steering={p.busy === 'steer'}
+                  refreshKey={(active.items.map((i) => i.decision ?? '').join(',')) + active.id}
+                  onSteer={p.steer}
+                />
+              </div>
             </div>
           </>
         )}
 
         <section aria-labelledby="goals-heading">
           <h2 id="goals-heading" className="mb-3 font-display text-xl font-semibold tracking-tight">Keep your goals on track</h2>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
             <TutorProgressCard />
-            <CareerSkillGapCard matches={MOCK_MATCHES} />
+            <CareerMatchesLive />
+            <EventMatchesLive />
           </div>
         </section>
       </main>

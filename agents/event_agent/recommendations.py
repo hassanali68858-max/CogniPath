@@ -152,8 +152,6 @@ def assessed(event, result: dict, key: str, matched: bool, shared: bool) -> dict
         "missing_information": result["missing_information"],
         "recommendation_id": key if matched else None, "shared": shared,
     }
-
-
 def to_proposal(user_id, row, event, now):
     if row["result"].get("decision", "recommend") != "recommend":
         return None
@@ -163,14 +161,19 @@ def to_proposal(user_id, row, event, now):
     end = event.end.astimezone(HELSINKI).replace(tzinfo=None)
     if end <= start:
         return None
+    # Goal scores are 0-100 from the model; old results without them count as 0
+    goals = row["result"].get("goals") or {}
     return ActivityProposal(
         proposal_id=f"event-{row['id']}", source_agent="event", user_id=user_id,
         type="event", title=event.title, fixed_time={"start": start, "end": end},
         opportunity_ref=row["event_id"] or row["id"], resource_url=event.url, location=event.venue,
-        value={"study": 0.0, "career": 0.0, "social": min(row["result"]["score"], 0.9)},
+        value={
+            "study": goals.get("study", 0) / 100,
+            "career": goals.get("career", 0) / 100,
+            "social": min(row["result"]["score"], 0.9),
+        },
         reason=row["result"]["reason"],
     )
-
 
 def publish(conn, client: httpx.Client, user_id: str, ids: list[str] | None = None) -> dict:
     lock_user(conn, user_id)

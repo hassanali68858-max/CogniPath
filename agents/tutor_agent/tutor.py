@@ -1,7 +1,7 @@
 """Tutor Agent entry point: runs both sub-agents and returns one result.
 
 ``propose`` is the Planner-facing contract (see agents/README.md).
-``run`` also returns the progress report and forum links for the frontend.
+``run`` also returns the progress report, schools and exchanges, and forum links for the frontend.
 """
 
 from __future__ import annotations
@@ -13,10 +13,12 @@ from shared.contracts import ActivityProposal
 from .catalog import TutorContext
 from .course_opportunity import (
     ForumLink,
+    OpportunityLink,
     ProgressReport,
     advisor_proposal,
     build_progress_report,
     match_forums,
+    match_opportunities,
     recommend_courses,
     recommend_opportunities,
 )
@@ -29,6 +31,7 @@ class TutorOutput(BaseModel):
 
     proposals: list[ActivityProposal]
     progress: ProgressReport
+    opportunities: list[OpportunityLink]
     forums: list[ForumLink]
     topics: list[TopicStatus]
 
@@ -45,6 +48,7 @@ def run(profile: StudentProfile, context: TutorContext) -> TutorOutput:
     return TutorOutput(
         proposals=proposals,
         progress=progress,
+        opportunities=match_opportunities(profile, context),
         forums=match_forums(profile, context),
         topics=current_topics(profile, context),
     )

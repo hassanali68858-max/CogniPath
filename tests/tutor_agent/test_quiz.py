@@ -38,6 +38,7 @@ def test_selects_weak_and_untested_topics_exam_first(student, context):
         ("graph-search", TargetKind.UNTESTED),
         ("sparql", TargetKind.WEAK),  # no exam: weakest first
         ("rdf", TargetKind.WEAK),
+        ("owl", TargetKind.UNTESTED),
         ("complexity", TargetKind.REFRESH),  # strong topics with a refresh due, exam first
         ("kg-basics", TargetKind.REFRESH),
         ("multi-agent", TargetKind.REFRESH),

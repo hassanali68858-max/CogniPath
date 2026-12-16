@@ -19,13 +19,14 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AgentBadge } from "@/components/AgentBadge";
+import { Opt, Req } from "@/components/FieldMark";
 import { GoalMeters } from "@/components/GoalMeters";
 import { useStatus } from "@/components/StatusProvider";
 import { errorText, useToast } from "@/components/Toast";
 import { useUser } from "@/components/UserProvider";
 import { WeekCalendar } from "@/components/WeekCalendar";
 import { ApiError, api } from "@/lib/api";
-import { addDays, datePart, dayLabel, minutesLabel, rangeLabel, timePart } from "@/lib/format";
+import { addDays, datePart, dayLabel, minutesLabel, rangeLabel, timePart, today } from "@/lib/format";
 import { CLASS_META, GOAL_META, MODE_META } from "@/lib/meta";
 import { type Decision, type Goal, type GoalClass, GOALS, type Plan, type PlanItem } from "@/lib/types";
 
@@ -49,11 +50,12 @@ function PlanOptions({
   return (
     <div className="fields" style={{ alignItems: "end" }}>
       <label className="field">
-        <span className="field-label">First day</span>
-        <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        <span className="field-label">First day<Req /></span>
+        {/* plans never start in the past; the backend also starts a past day today instead */}
+        <input type="date" value={start} min={today()} onChange={(e) => setStart(e.target.value)} />
       </label>
       <label className="field">
-        <span className="field-label">Plan {days} days</span>
+        <span className="field-label">Plan {days} days<Req /></span>
         <input type="range" min={7} max={28} step={7} value={days} onChange={(e) => setDays(Number(e.target.value))} />
       </label>
     </div>
@@ -169,7 +171,7 @@ export default function PlanPage() {
   const [planId, setPlanId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [week, setWeek] = useState(0);
-  const [start, setStart] = useState("2026-11-02");
+  const [start, setStart] = useState(today);
   const [days, setDays] = useState(14);
   const [notBefore, setNotBefore] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -183,10 +185,12 @@ export default function PlanPage() {
       const live = run.filter((p) => p.status !== "superseded" && (p.status !== "discarded" || p.plan_id === current.plan_id));
       setPlans(live.length ? live : [current]);
       setPlanId(current.plan_id);
-      setStart(datePart(current.horizon_start));
+      // a new plan starts from the current plan's first day, or today once that day has passed
+      const first = datePart(current.horizon_start);
+      setStart(first > today() ? first : today());
     } catch {
       setPlans([]);
-      api.demoInfo().then((d) => setStart(d.horizon_start), () => {});
+      setStart(today());
     }
   }, [userId]);
 
@@ -381,7 +385,7 @@ export default function PlanPage() {
                   {busy === "run" ? <Loader2 size={16} className="spin" /> : <Sparkles size={16} />} Make new plan
                 </button>
                 <label className="field" style={{ marginLeft: "auto" }}>
-                  <span className="field-label">Re-plan option: nothing new before</span>
+                  <span className="field-label">Re-plan option: nothing new before<Opt /></span>
                   <input type="datetime-local" value={notBefore} onChange={(e) => setNotBefore(e.target.value)} />
                 </label>
               </div>

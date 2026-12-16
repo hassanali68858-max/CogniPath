@@ -25,6 +25,7 @@ const STATUS_LABEL: Record<ProposalStatus, string> = {
   active: "Waiting",
   rejected: "Rejected by you",
   withdrawn: "Withdrawn by agent",
+  expired: "Expired",
 };
 const DEFAULT_TYPE: Record<SourceAgent, ActivityType> = {
   event: "event",
@@ -240,7 +241,9 @@ export default function SuggestionsPage() {
               ? "Load the demo student on the Start page, or act as an agent and send a suggestion."
               : status === "rejected"
                 ? "When you reject an item in your plan, it shows up here and is never planned again."
-                : "When an agent takes a suggestion back (an event is cancelled), it shows up here."}
+                : status === "expired"
+                  ? "When a suggestion's time has passed (the event is over or the deadline is gone), it moves here."
+                  : "When an agent takes a suggestion back (an event is cancelled), it shows up here."}
           </p>
           {status === "active" && (
             <button className="btn primary" onClick={() => setDrawer(true)}>
