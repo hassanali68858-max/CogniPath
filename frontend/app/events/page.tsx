@@ -5,23 +5,54 @@ import { useCallback, useEffect, useState } from "react";
 
 import { CatalogCard } from "@/components/event/CatalogCard";
 import { PosterCard } from "@/components/event/PosterCard";
+import { PosterResultsCard } from "@/components/event/PosterResultsCard";
 import { PreferencesCard } from "@/components/event/PreferencesCard";
 import { RecommendationsCard } from "@/components/event/RecommendationsCard";
+import { errorText, useToast } from "@/components/Toast";
 import { useUser } from "@/components/UserProvider";
-import { eventApi } from "@/lib/event";
+import { api } from "@/lib/api";
+import { type PosterResult, eventApi } from "@/lib/event";
 
 /** Event Agent page: what you want, the events it picked, and poster reading. */
 export default function EventsPage() {
   const { userId } = useUser();
+  const toast = useToast();
+  const [running, setRunning] = useState(false);
   const [hasPrefs, setHasPrefs] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [catalog, setCatalog] = useState<number | null>(null);
+  const [poster, setPoster] = useState<PosterResult | null>(null);
+  const [prefPlaces, setPrefPlaces] = useState<string[]>([]);
+  const [city, setCity] = useState("");
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
+
+  // "Run Event Agent": score the catalog against the student's preferences, then reload the list below.
+  async function runAgent() {
+    setRunning(true);
+    try {
+      const r = await eventApi.refresh(userId);
+      toast("success", "Event Agent finished", `${r.recommendations.length} event${r.recommendations.length === 1 ? "" : "s"} fit you.`);
+      refresh();
+    } catch (e) {
+      toast("error", "The Event Agent failed", errorText(e));
+    } finally {
+      setRunning(false);
+    }
+  }
 
   // Whether preferences exist decides if "Find events" and poster reading are allowed.
   useEffect(() => {
-    eventApi.getPreferences(userId).then((p) => setHasPrefs(!!p), () => setHasPrefs(false));
+    eventApi.getPreferences(userId).then(
+      (p) => { setHasPrefs(!!p); setPrefPlaces(p?.locations ?? []); },
+      () => { setHasPrefs(false); setPrefPlaces([]); },
+    );
   }, [userId, refreshKey]);
+
+  // The student's own city, used for "Happening around you" when no Places are saved.
+  useEffect(() => {
+    api.getStudentProfile(userId).then((p) => setCity(p.city ?? ""), () => setCity(""));
+  }, [userId]);
+  const places = prefPlaces.length > 0 ? prefPlaces : city ? [city] : [];
 
   // How many events the agent has collected so far (the shared catalog).
   useEffect(() => {
@@ -46,14 +77,19 @@ export default function EventsPage() {
       </div>
 
       <div className="grid two">
-        <PreferencesCard onSaved={refresh} />
-        <PosterCard onDone={refresh} hasPrefs={hasPrefs} />
+        <PreferencesCard onSaved={refresh} hasPrefs={hasPrefs} running={running} onRun={runAgent} />
+        <PosterCard onDone={refresh} onResult={setPoster} hasPrefs={hasPrefs} />
+      </div>
+      {poster && (
+        <div style={{ marginTop: 16 }}>
+          <PosterResultsCard result={poster} onClear={() => setPoster(null)} />
+        </div>
+      )}
+      <div style={{ marginTop: 16 }}>
+        <RecommendationsCard refreshKey={refreshKey} hasPrefs={hasPrefs} finding={running} />
       </div>
       <div style={{ marginTop: 16 }}>
-        <RecommendationsCard refreshKey={refreshKey} hasPrefs={hasPrefs} />
-      </div>
-      <div style={{ marginTop: 16 }}>
-        <CatalogCard />
+        <CatalogCard places={places} />
       </div>
     </>
   );

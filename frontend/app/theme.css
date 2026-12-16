@@ -90,6 +90,8 @@ html[data-theme="dark"] .account-page .acct-divider::before,
 html[data-theme="dark"] .account-page .acct-divider::after { background: var(--border); }
 html[data-theme="dark"] .account-page .acct-error { color: #fecaca; background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); }
 
+html[data-theme="dark"] .req-mark { color: #f87171; }
+
 /* Dark theme overrides for the Tailwind colour classes the app uses.
    Generated from the classes found in components/ and app/; to refresh, re-run the generator.
    Imported last in app/layout.tsx so these rules win. */

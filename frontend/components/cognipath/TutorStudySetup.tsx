@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Opt, Req } from '@/components/FieldMark';
 import Link from 'next/link';
 import { CalendarDays, GraduationCap, Loader2, Search, Settings2 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -80,26 +81,26 @@ export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
   return (
     <form onSubmit={save} className="mt-4 space-y-5 text-sm" aria-label="Set up your studies">
       <p className="text-slate-600">
-        Three quick steps, once. The Tutor uses them to check your pace, find your next courses and plan study time.
+        Fields marked <span className="req-mark">*</span> are required. Three quick steps, once. The Tutor uses them to check your pace, find your next courses and plan study time.
       </p>
 
       <ProfileSummary profile={profile} />
 
       <Step n={1} title="Your programme" hint="Which degree you are studying and when you started.">
-        <label htmlFor="tutor-programme" className="[display:block] font-medium text-slate-800">Degree programme</label>
+        <label htmlFor="tutor-programme" className="[display:block] font-medium text-slate-800">Degree programme<Req /></label>
         <select id="tutor-programme" required value={setup.programme_id} onChange={(e) => setSetup({ ...setup, programme_id: e.target.value })} className={input}>
           {options.programmes.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
-        <label htmlFor="tutor-start" className="[display:block] mt-4 font-medium text-slate-800">Study start</label>
+        <label htmlFor="tutor-start" className="[display:block] mt-4 font-medium text-slate-800">Study start<Req /></label>
         <input id="tutor-start" type="date" required value={setup.study_start} onChange={(e) => setSetup({ ...setup, study_start: e.target.value })} className={input} />
         <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500"><CalendarDays className="h-3.5 w-3.5" />The day you started the programme. It sets the pace you should keep.</p>
       </Step>
 
-      <Step n={2} title="Courses you have completed" hint="Tick everything you have already passed." badge={`${completed.size} ticked · ${credits} cr`}>
+      <Step n={2} optional title="Courses you have completed" hint="Tick everything you have already passed." badge={`${completed.size} ticked · ${credits} cr`}>
         <CourseChecklist options={options.courses} checked={completed} onToggle={toggleCompleted} label="Search completed courses" />
       </Step>
 
-      <Step n={3} title="Courses you plan to take" hint="What you want to study next. Courses you finished are hidden here." badge={`${planned.size} ticked`}>
+      <Step n={3} optional title="Courses you plan to take" hint="What you want to study next. Courses you finished are hidden here." badge={`${planned.size} ticked`}>
         <CourseChecklist options={options.courses.filter((c) => !completed.has(c.code))} checked={planned} onToggle={togglePlanned} label="Search planned courses" />
       </Step>
 
@@ -120,14 +121,14 @@ export default function TutorStudySetup({ userId, onSaved, onCancel }: Props) {
   );
 }
 
-function Step({ n, title, hint, badge, children }: { n: number; title: string; hint: string; badge?: string; children: React.ReactNode }) {
+function Step({ n, title, hint, badge, optional, children }: { n: number; title: string; hint: string; badge?: string; optional?: boolean; children: React.ReactNode }) {
   return (
     <section className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-900/5">
       <div className="flex items-start gap-3">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{n}</span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-slate-900">{title}</h3>
+            <h3 className="font-semibold text-slate-900">{title}{optional && <Opt />}</h3>
             {badge && <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-800">{badge}</span>}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">{hint}</p>

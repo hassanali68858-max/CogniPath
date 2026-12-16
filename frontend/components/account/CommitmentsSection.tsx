@@ -63,14 +63,14 @@ export default function CommitmentsSection({ blocks, onChange, from }: Props) {
 
       <fieldset className="space-y-4 rounded-xl border border-slate-200 p-4">
         <legend className="px-1 text-sm font-semibold text-slate-800">Add a weekly commitment</legend>
-        <Field label="What is it?" htmlFor="c-title"><input id="c-title" className={inputClass} value={title} placeholder="Databases lecture, café shift ..." onChange={(e) => setTitle(e.target.value)} /></Field>
-        <Field label="Which days?">
+        <Field label="What is it?" htmlFor="c-title" required><input id="c-title" className={inputClass} value={title} placeholder="Databases lecture, café shift ..." onChange={(e) => setTitle(e.target.value)} /></Field>
+        <Field label="Which days?" required>
           <ChoiceChips label="Days" options={WEEKDAYS.map((d, i) => [String(i), d])} value={days} onChange={setDays} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
-          <Field label="From" htmlFor="c-start"><input id="c-start" type="time" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
-          <Field label="Until" htmlFor="c-end"><input id="c-end" type="time" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
-          <Field label="Repeat for" htmlFor="c-weeks">
+          <Field label="From" htmlFor="c-start" required><input id="c-start" type="time" className={inputClass} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+          <Field label="Until" htmlFor="c-end" required><input id="c-end" type="time" className={inputClass} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
+          <Field label="Repeat for" htmlFor="c-weeks" required>
             <select id="c-weeks" className={inputClass} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>
               {WEEKS.map((w) => <option key={w} value={w}>{w} weeks</option>)}
             </select>
