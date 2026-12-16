@@ -103,8 +103,8 @@ export function RecommendationsCard({ refreshKey, hasPrefs, finding }: { refresh
                 {r.criteria && Object.keys(r.criteria).length > 0 && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }} aria-label="Why it fits">
                     {Object.entries(r.criteria).filter(([k]) => k !== "attendance").map(([k, v]) => ( // attendance is hidden in the preferences, so its score is not shown either
-                      <span key={k} className="chip" title={`${CRITERIA_LABEL[k] ?? k}: ${Math.round(v * 100)}%`}>
-                        {CRITERIA_LABEL[k] ?? k} {Math.round(v * 100)}%
+                       <span key={k} className="chip" title={`${CRITERIA_LABEL[k] ?? k}: ${Math.round(v)}%`}>
+                        {CRITERIA_LABEL[k] ?? k} {Math.round(v)}%
                       </span>
                     ))}
                   </div>
