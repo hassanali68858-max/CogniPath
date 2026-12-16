@@ -13,8 +13,9 @@ import { type EventPreferences, eventApi } from "@/lib/event";
 const LANGUAGE_NAME = new Map(LANGUAGES);
 const languageName = (code: string) => LANGUAGE_NAME.get(code.toLowerCase()) ?? code.toUpperCase();
 
-// The options that are not shown always have these values.
-const FIXED = { attendance: "any", require_attendance: false, require_language: true, nightly_matching: false, auto_publish: false } as const;
+// The options that are not shown always have these values. The Event Agent team asks for nightly_matching and
+// auto_publish to always be true: it then picks events every night and sends the strong matches to the Planner.
+const FIXED = { attendance: "any", require_attendance: false, require_language: true, nightly_matching: true, auto_publish: true } as const;
 
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x.toLowerCase() === b[i].toLowerCase());
 
@@ -58,8 +59,8 @@ export function PreferencesCard({ onSaved, hasPrefs, running, onRun }: { onSaved
         saved.attendance === "any" &&
         !saved.require_attendance &&
         saved.require_language &&
-        !saved.nightly_matching &&
-        !saved.auto_publish;
+        saved.nightly_matching &&
+        saved.auto_publish;
       if (!upToDate) {
         try {
           await eventApi.savePreferences(userId, wanted);
@@ -90,7 +91,7 @@ export function PreferencesCard({ onSaved, hasPrefs, running, onRun }: { onSaved
         <SlidersHorizontal size={18} className="muted" />
         <div className="grow">
           <h2>Your event preferences</h2>
-          <p>Taken from your profile, so events are picked to fit you.</p>
+          <p>Taken from your profile. Every night the agent picks events that fit you and sends the strong matches to your planner.</p>
         </div>
         <Link href="/settings" className="small" style={{ fontWeight: 600 }}>Edit in Settings</Link>
       </div>

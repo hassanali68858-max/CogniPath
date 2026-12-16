@@ -44,7 +44,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           }}
         />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <SessionProvider session={session}>
           <UserProvider userId={session?.user?.id ?? ""}>
             <StatusProvider>
