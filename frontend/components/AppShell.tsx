@@ -6,9 +6,9 @@ import { NextStep } from "./NextStep";
 import { TopBar } from "./TopBar";
 
 // pages without the top bar (account flow)
-const NO_SHELL = ["/login", "/signup", "/onboarding", "/settings"];
+const NO_SHELL = ["/login", "/signup", "/onboarding"];
 // pages that carry their own width and spacing
-const OWN_LAYOUT = ["/cognipath"];
+const OWN_LAYOUT = ["/cognipath", "/settings"];
 // pages of the older planning flow, where the "Next step" hint helps
 const SHOW_NEXT_STEP = ["/start", "/profile", "/suggestions", "/plan"];
 

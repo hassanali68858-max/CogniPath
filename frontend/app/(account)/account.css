@@ -261,3 +261,6 @@
   border: 1px solid #fecaca;
   border-radius: 12px;
 }
+
+/* Settings has the top bar, which already holds the theme switch. */
+.account-page:has(.set-wrap) > .account-theme { display: none !important; }

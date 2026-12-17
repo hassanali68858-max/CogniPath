@@ -1485,16 +1485,31 @@ a.journey-card:hover {
 
 /* calendar */
 .cal {
-  display: grid;
-  grid-template-columns: 42px repeat(7, minmax(92px, 1fr));
+  min-width: 686px; /* the hours column (42px) and 7 days of at least 92px */
   border-radius: 12px;
-  overflow: hidden;
+  overflow: clip; /* rounded corners; unlike "hidden" it does not stop the day names from sticking */
   border: 1px solid var(--border);
   background: var(--surface);
 }
 
+/* The day names and the hours are two grids with the same columns, so they line up. */
+.cal-top,
+.cal-body {
+  display: grid;
+  grid-template-columns: 42px repeat(7, minmax(92px, 1fr));
+}
+
+.cal-top {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+/* All 24 hours are in the calendar. It scrolls inside its card and the day names stay in view. */
 .cal-scroll {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: clamp(420px, calc(100vh - 260px), 680px);
+  border-radius: 12px;
 }
 
 .cal-head {
@@ -1533,6 +1548,11 @@ a.journey-card:hover {
   position: absolute;
   right: 6px;
   transform: translateY(-6px);
+}
+
+/* The first label (00:00) sits just below the top line, so it does not run into the day names above it. */
+.cal-hours span:first-child {
+  transform: translateY(4px);
 }
 
 .cal-day {
@@ -1645,8 +1665,8 @@ a.journey-card:hover {
 /* review list */
 .review {
   position: sticky;
-  top: 16px;
-  max-height: calc(100vh - 32px);
+  top: 80px; /* just under the top menu (67px tall), so the card's title is not hidden behind it */
+  max-height: calc(100vh - 164px); /* leaves room for the page's bottom padding, so it is not pushed up under the menu at the very bottom */
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -1819,6 +1839,11 @@ details.options[open] summary {
   .review {
     position: static;
     max-height: none;
+  }
+
+  /* one column: the list still scrolls inside its card instead of lengthening the page */
+  .review-list {
+    max-height: 460px;
   }
 
   .hero {

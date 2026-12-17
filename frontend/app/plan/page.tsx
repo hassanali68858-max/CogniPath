@@ -30,10 +30,8 @@ import { addDays, datePart, dayLabel, minutesLabel, rangeLabel, timePart, today 
 import { CLASS_META, GOAL_META, MODE_META } from "@/lib/meta";
 import { type Decision, type Goal, type GoalClass, GOALS, type Plan, type PlanItem } from "@/lib/types";
 
-const hourOf = (t: string, up = false) => {
-  const h = Number(t.slice(0, 2)) + Number(t.slice(3, 5)) / 60;
-  return up ? Math.ceil(h) : Math.floor(h);
-};
+const DROPPED_PAGE = 5; // "Didn't fit": items shown at first, and added by each "Load more"
+
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 
 function PlanOptions({
@@ -176,6 +174,7 @@ export default function PlanPage() {
   const [notBefore, setNotBefore] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [droppedShown, setDroppedShown] = useState(DROPPED_PAGE); // how many "didn't fit" items are listed
 
   const loadCurrent = useCallback(async () => {
     try {
@@ -201,6 +200,7 @@ export default function PlanPage() {
   }, [loadCurrent]);
 
   const plan = useMemo(() => plans?.find((p) => p.plan_id === planId) ?? plans?.[0] ?? null, [plans, planId]);
+  useEffect(() => setDroppedShown(DROPPED_PAGE), [plan?.plan_id]); // a different plan starts with the first few again
   const readOnly = !plan || plan.status === "discarded" || plan.status === "superseded";
   const profile = status.profile;
 
@@ -307,8 +307,8 @@ export default function PlanPage() {
     requestAnimationFrame(() => document.getElementById(`item-${itemId}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }
 
-  const fromHour = profile ? Math.min(8, hourOf(profile.day_start)) : 8;
-  const toHour = profile ? Math.max(22, hourOf(profile.day_end, true)) : 22;
+  const fromHour = 0; // the calendar shows the whole day, 00:00 to 23:59
+  const toHour = 24;
   const runs = plans && plans.length > 1;
 
   if (plans === null)
@@ -581,7 +581,7 @@ export default function PlanPage() {
                   </div>
                   {plan.dropped.length ? (
                     <div className="dropped-list" style={{ gridTemplateColumns: "1fr" }}>
-                      {plan.dropped.map((d) => (
+                      {plan.dropped.slice(0, droppedShown).map((d) => (
                         <div className="dropped" key={d.proposal_id}>
                           <X size={16} className="faint" style={{ flex: "none", marginTop: 2 }} />
                           <div>
@@ -598,6 +598,23 @@ export default function PlanPage() {
                     </div>
                   ) : (
                     <p className="muted">Everything fits. Nothing was left out.</p>
+                  )}
+                  {plan.dropped.length > DROPPED_PAGE && (
+                    <div className="row" style={{ marginTop: 12, gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      {droppedShown < plan.dropped.length && (
+                        <button className="btn small" onClick={() => setDroppedShown((n) => n + DROPPED_PAGE)}>
+                          Load more ({plan.dropped.length - droppedShown} more)
+                        </button>
+                      )}
+                      {droppedShown > DROPPED_PAGE && (
+                        <button className="btn small" onClick={() => setDroppedShown(DROPPED_PAGE)}>
+                          Show less
+                        </button>
+                      )}
+                      <span className="small muted">
+                        Showing {Math.min(droppedShown, plan.dropped.length)} of {plan.dropped.length}
+                      </span>
+                    </div>
                   )}
                 </section>
               </div>
