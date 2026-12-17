@@ -92,7 +92,7 @@ export function TagPicker({ value, onChange, suggestions = [], placeholder, id }
 
 export const LANGUAGES: [string, string][] = [['en', 'English'], ['fi', 'Finnish'], ['sv', 'Swedish'], ['de', 'German'], ['fr', 'French'], ['es', 'Spanish'], ['et', 'Estonian'], ['ru', 'Russian'], ['zh', 'Chinese'], ['hi', 'Hindi'], ['bn', 'Bengali'], ['ar', 'Arabic']];
 export const COUNTRIES: [string, string][] = [['FI', 'Finland'], ['SE', 'Sweden'], ['NO', 'Norway'], ['DK', 'Denmark'], ['EE', 'Estonia'], ['DE', 'Germany'], ['NL', 'Netherlands'], ['GB', 'United Kingdom'], ['US', 'United States']];
-const DEGREES: [DegreeLevel, string, string][] = [['bachelor', 'Bachelor', 'Undergraduate studies'], ['master', 'Master', 'Postgraduate studies'], ['doctoral', 'Doctoral', 'PhD or doctoral studies'], ['other', 'Other', 'Exchange, open university, other']];
+export const DEGREES: [DegreeLevel, string, string][] = [['bachelor', 'Bachelor', 'Undergraduate studies'], ['master', 'Master', 'Postgraduate studies'], ['doctoral', 'Doctoral', 'PhD or doctoral studies'], ['other', 'Other', 'Exchange, open university, other']];
 const INTERESTS = ['music', 'sports', 'startups', 'gaming', 'art', 'outdoors', 'volunteering', 'food', 'tech talks', 'film'];
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

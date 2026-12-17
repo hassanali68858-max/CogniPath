@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Briefcase, CalendarClock, Clock, GraduationCap, Loader2, LogOut, ShieldCheck, User } from 'lucide-react';
-import { signOut, useSession } from 'next-auth/react';
+import { Briefcase, CalendarClock, Clock, EyeOff, GraduationCap, Loader2, ShieldCheck, User } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 
 import { ErrorNote } from '@/components/account/AuthShell';
 import CommitmentsSection from '@/components/account/CommitmentsSection';
@@ -38,6 +37,21 @@ export default function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [active, setActive] = useState(STEPS[0].key as string);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [showCommitments, setShowCommitments] = useState(false); // the "Lectures and work" card stays hidden until "Fix commitment" is pressed
+
+  // The top bar is sticky and its height changes with the window width (its links wrap). The sticky section list
+  // sits just under it, so the page reads the bar's height and hands it to the CSS as --topbar-h.
+  useEffect(() => {
+    const bar = document.querySelector('header');
+    const wrap = wrapRef.current;
+    if (!bar || !wrap) return;
+    const set = () => wrap.style.setProperty('--topbar-h', `${Math.round(bar.getBoundingClientRect().height)}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!userId) return;
@@ -63,7 +77,7 @@ export default function SettingsPage() {
     );
     Object.values(sectionRefs.current).forEach((el) => el && obs.observe(el));
     return () => obs.disconnect();
-  }, [profile]);
+  }, [profile, showCommitments]);
 
   async function save() {
     if (!profile) return;
@@ -83,14 +97,28 @@ export default function SettingsPage() {
     }
   }
 
+  // Shows the "Lectures and work" card and brings it into view.
+  function revealCommitments() {
+    setShowCommitments(true);
+    setActive('commitments');
+    requestAnimationFrame(() => requestAnimationFrame(() => sectionRefs.current.commitments?.scrollIntoView({ behavior: 'smooth', block: 'start' })));
+  }
+
+  // The opposite of "Fix commitment": tucks the card away again. The commitments and any unsaved changes are kept.
+  function hideCommitments() {
+    setShowCommitments(false);
+    setActive('time');
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.set-fix')?.scrollIntoView({ behavior: 'smooth', block: 'center' })));
+  }
+
   function jump(key: string) {
+    if (key === 'commitments' && !showCommitments) return revealCommitments();
     setActive(key);
     sectionRefs.current[key]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   return (
-    <div className="set-wrap">
-      <Link href="/cognipath" className="set-back"><ArrowLeft size={16} />Back to your week</Link>
+    <div className="set-wrap" ref={wrapRef}>
       <h1 className="set-title font-display">Settings</h1>
       <p className="set-sub">Signed in as <b>{session?.user?.email || session?.user?.name || userId}</b></p>
       <p className="set-legend">Fields marked <span className="req-mark" style={{ marginLeft: 0 }}>*</span> are required. The others are optional.</p>
@@ -105,12 +133,17 @@ export default function SettingsPage() {
                 {ICONS[s.key]}{s.title}
               </button>
             ))}
-            <span className="set-nav-sep" aria-hidden />
-            <button type="button" className="set-link out" onClick={() => signOut({ callbackUrl: '/login' })}><LogOut size={18} />Sign out</button>
           </nav>
 
           <div className="min-w-0">
-            {STEPS.map((s) => (
+            {STEPS.map((s) => s.key === 'commitments' && !showCommitments ? (
+              <div key={s.key} className="set-fix">
+                <button type="button" onClick={revealCommitments}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-700">
+                  <CalendarClock size={16} />Fix commitment
+                </button>
+              </div>
+            ) : (
               <section key={s.key} data-key={s.key} ref={(el) => { sectionRefs.current[s.key] = el; }} className="set-card" aria-labelledby={`h-${s.key}`}>
                 <div className="set-card-head">
                   <span className="set-ico">{ICONS[s.key]}</span>
@@ -118,6 +151,11 @@ export default function SettingsPage() {
                     <h2 id={`h-${s.key}`}>{s.title}</h2>
                     <p>{s.blurb}</p>
                   </div>
+                  {s.key === 'commitments' && (
+                    <button type="button" className="set-hide" onClick={hideCommitments} aria-label="Hide the Lectures and work card">
+                      <EyeOff size={14} />Hide
+                    </button>
+                  )}
                 </div>
                 {s.key === 'commitments' ? (
                   <CommitmentsSection blocks={blocks} onChange={setBlocks} from={mondayOf(nowISO().slice(0, 10))} />

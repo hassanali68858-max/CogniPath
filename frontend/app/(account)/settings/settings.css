@@ -1,23 +1,13 @@
 /* Settings page. Colours come from the theme tokens (globals.css / theme.css), so light and dark both work. */
 
 .set-wrap {
+  --topbar-h: 68px; /* the real height is set by the page */
   max-width: 1100px;
   margin: 0 auto;
   padding: 28px 20px 56px;
 }
 
-.set-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--text-2);
-  text-decoration: none;
-}
-.set-back:hover { color: var(--text); }
-
-.set-title { margin: 14px 0 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+.set-title { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
 .set-sub { margin: 6px 0 0; font-size: 14px; color: var(--text-2); }
 .set-sub b { color: var(--text); font-weight: 600; }
 .set-legend { margin: 4px 0 0; font-size: 12px; color: var(--text-3); }
@@ -30,7 +20,7 @@
   gap: 6px;
   overflow-x: auto;
   position: sticky;
-  top: 0;
+  top: var(--topbar-h);
   z-index: 10;
   margin: 0 -20px;
   padding: 8px 20px;
@@ -62,7 +52,6 @@
 .set-link.on { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 600; box-shadow: var(--shadow-sm); }
 .set-link.on svg { color: var(--brand); }
 .set-link svg { flex-shrink: 0; }
-.set-link.out { color: var(--text-3); }
 .set-nav-sep { display: none; }
 
 @media (min-width: 1024px) {
@@ -70,7 +59,7 @@
   .set-nav {
     flex-direction: column;
     align-self: start;
-    top: 24px;
+    top: calc(var(--topbar-h) + 16px);
     margin: 0;
     padding: 0;
     overflow: visible;
@@ -87,9 +76,10 @@
   border-radius: 16px;
   padding: 28px;
   box-shadow: var(--shadow-sm);
-  scroll-margin-top: 70px;
+  scroll-margin-top: calc(var(--topbar-h) + 70px);
 }
 .set-card + .set-card { margin-top: 20px; }
+.set-fix { margin: 20px 0; } /* the "Fix commitment" button, where the hidden Lectures and work card would be */
 
 .set-card-head {
   display: flex;
@@ -110,6 +100,23 @@
   background: var(--brand-soft);
   color: var(--brand-text);
 }
+.set-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.set-hide:hover { background: var(--surface-2); color: var(--text); }
 .set-card-head h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); }
 .set-card-head p { margin: 3px 0 0; font-size: 13px; color: var(--text-2); }
 

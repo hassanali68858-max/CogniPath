@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { DEGREES, LANGUAGES } from '@/components/account/fields';
 import { Opt, Req } from '@/components/FieldMark';
 import Link from 'next/link';
 import { CalendarDays, GraduationCap, Loader2, Search, Settings2 } from 'lucide-react';
@@ -161,6 +162,32 @@ function Step({ n, title, hint, badge, optional, children }: { n: number; title:
   );
 }
 
+const LANGUAGE_NAME = new Map(LANGUAGES);
+const capitalise = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+// "en" -> "English". Codes that are not in the settings list are spelled out by the browser, so none is left as a bare code.
+const languageName = (code: string) => {
+  const key = code.toLowerCase();
+  const known = LANGUAGE_NAME.get(key);
+  if (known) return known;
+  try {
+    return new Intl.DisplayNames(['en'], { type: 'language' }).of(key) ?? capitalise(code);
+  } catch {
+    return capitalise(code);
+  }
+};
+// "master" -> "Master · Postgraduate studies" (the same words as the degree list in Settings)
+const degreeName = (level: string) => {
+  const d = DEGREES.find(([value]) => value === level);
+  return d ? `${d[1]} · ${d[2]}` : capitalise(level);
+};
+// "2027-07" -> "July 2027"; "2027-07-15" -> "15 July 2027"
+const monthYear = (value: string) => {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value);
+  if (!m) return value;
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3] ?? 1));
+  return date.toLocaleDateString('en-GB', m[3] ? { day: 'numeric', month: 'long', year: 'numeric' } : { month: 'long', year: 'numeric' });
+};
+
 /** What the Tutor already knows from the shared profile, so the student sees it and can change it in Settings. */
 function ProfileSummary({ profile }: { profile: StudentProfile | null }) {
   const courses = profile?.studies.current_courses ?? [];
@@ -177,11 +204,11 @@ function ProfileSummary({ profile }: { profile: StudentProfile | null }) {
         <p className="mt-2 text-xs text-slate-500">Loading your profile…</p>
       ) : (
         <dl className="mt-2 space-y-1.5 text-xs text-slate-700">
-          <Row label="Degree level" value={profile.studies.degree_level ?? 'not set'} />
-          <Row label="Expected graduation" value={grad || 'not set'} />
-          <Row label="Languages" value={langs.length ? langs.join(', ') : 'not set'} />
-          <Row label="Interests" value={interests.length ? interests.join(', ') : 'not set'} />
-          <Row label="Current courses" value={courses.length ? courses.join(', ') : 'none added yet'} />
+          <Row label="Degree level" value={profile.studies.degree_level ? degreeName(profile.studies.degree_level) : 'Not set'} />
+          <Row label="Expected graduation" value={grad ? monthYear(grad) : 'Not set'} />
+          <Row label="Languages" value={langs.length ? langs.map(languageName).join(', ') : 'Not set'} />
+          <Row label="Interests" value={interests.length ? interests.map(capitalise).join(', ') : 'Not set'} />
+          <Row label="Current courses" value={courses.length ? courses.join(', ') : 'None added yet'} />
         </dl>
       )}
     </div>
@@ -221,7 +248,8 @@ function CourseChecklist({ options, checked, onToggle, label }: ChecklistProps) 
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${options.length} courses by name or code`} aria-label={label}
-          className="[display:block] w-full rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+          style={{ paddingLeft: '2.5rem' }} /* inline, because the global "input" padding would otherwise win and put the text under the icon */
+          className="[display:block] w-full rounded-xl border border-slate-300 bg-white py-2 pr-3 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
       </div>
       <ul className="mt-2 max-h-52 list-none space-y-0.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5">
         {shown.length === 0 && <li className="px-2 py-3 text-center text-xs text-slate-500">{options.length === 0 ? 'No courses to choose from.' : 'No course matches your search.'}</li>}
